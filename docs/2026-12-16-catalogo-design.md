@@ -2,7 +2,7 @@
 
 ## Para humanos
 
-Site estático em `catalog.artlumi.com.br` (GitHub Pages, repositório `Washingtonban/catalogo`). Cada produto pode ser personalizado: a pessoa escolhe textos e cores da nossa paleta de filamentos, vê uma prévia 3D no navegador, confere e manda o pedido pronto para o WhatsApp da Artlumi (5541991019982). Não há pagamento nem conta no site; o preço é combinado na conversa.
+Site estático em `catalog.artlumi.com.br` (GitHub Pages, repositório `Washingtonban/catalogo`). Cada produto pode ser personalizado: a pessoa escolhe textos e cores da nossa paleta de filamentos, vê uma prévia 3D no navegador, confere e manda o pedido pronto para o WhatsApp da Artlumi (5541991395612). Não há pagamento nem conta no site; o preço é combinado na conversa.
 
 Primeiro produto: **letra de nascimento em pé** — letra grossa (Andika Bold, 180 mm de altura, 22 mm de espessura) que fica em pé, com o nome em cursiva (Playwrite BR) e quatro plaquinhas autorais do gerador `letra-nascimento` (calendário, despertador, cartão de peso e régua) encaixadas em rebaixos na frente.
 
@@ -31,7 +31,7 @@ Decisões do usuário (16/12/2026):
 - HTML, CSS e JS sem build (módulos ES), como o `artlumi-site`. Bibliotecas copiadas em `assets/vendor/` com as licenças: three.js com OrbitControls e opentype.js. Fontes OFL em `assets/fonts/`, com os arquivos de licença.
 - Páginas: `/` (grade de produtos, por enquanto um só) e `/letra-nascimento/` (personalizador).
 - Personalizador: letra (só as `ok: true`), nome (1 a 14 caracteres, letras com acento, espaço e hífen), data (dd/mm/aaaa), hora (hh:mm), peso em gramas (300 a 6000, mostrado como "2,944 kg") e altura em cm (30 a 65). Cores, cada uma escolhida na paleta: letra, plaquinhas, relevos e nome. Prévia 3D com giro, vista de frente por padrão e atualização ao digitar (com debounce). Os textos de exemplo são inventados ("Maria", 05/03/2026, 14:30, 3250 g, 49 cm), nunca dados de um cliente real.
-- Conferência: um resumo com a prévia congelada e a caixa "Conferi nomes, datas e cores" libera o botão **Enviar pedido pelo WhatsApp**, que abre `https://wa.me/5541991019982?text=<mensagem>`.
+- Conferência: um resumo com a prévia congelada e a caixa "Conferi nomes, datas e cores" libera o botão **Enviar pedido pelo WhatsApp**, que abre `https://wa.me/5541991395612?text=<mensagem>`.
 - Mensagem: lista legível dos campos e cores e, no fim, `Código: LN1-<base64url do JSON compacto>`.
 - Paleta: `assets/paleta.json` com os PLA que temos, cada um com `id`, `nome` e `hex`, e `aproximada: true` quando a cor não foi medida.
 - Visual: tokens do `artlumi-site/assets/style.css` (creme, verde, tinta, raio de 22 px), com modo escuro opcional. Mobile primeiro, com a prévia no alto e o formulário abaixo.
