@@ -1,8 +1,11 @@
+import { formatarData, formatarAltura, formatarPeso } from './textos.js?v=6';
+
 export const PALETA_IDS = [
   'branco', 'branco-osso', 'preto', 'azul-marinho', 'azul-gelo',
   'vermelho', 'amarelo', 'laranja', 'verde-oliva', 'bege',
   'marrom', 'rosa-sakura', 'rosa-barbie',
 ];
+const PECAS = new Set(['nome', 'relogio', 'nuvem-data', 'regua', 'cartao-peso-x']);
 
 export function validarPedido(pedido, letras = null) {
   const erros = {};
@@ -31,12 +34,24 @@ export function validarPedido(pedido, letras = null) {
   if (!Number.isInteger(pedido?.g) || pedido.g < 300 || pedido.g > 6000) {
     erros.g = 'Informe de 300 a 6000 g.';
   }
-  if (!Number.isFinite(pedido?.a) || pedido.a < 30 || pedido.a > 65) {
+  if (!Number.isFinite(pedido?.a) || pedido.a < 30 || pedido.a > 65 ||
+      Math.abs(pedido.a * 10 - Math.round(pedido.a * 10)) > 1e-8) {
     erros.a = 'Informe de 30 a 65 cm.';
   }
   for (const campo of ['letra', 'plaquinhas', 'relevos', 'nome']) {
     if (!PALETA_IDS.includes(pedido?.c?.[campo])) {
       erros[`c.${campo}`] = 'Escolha uma cor da paleta.';
+    }
+  }
+  if (pedido && Object.hasOwn(pedido, 'o')) {
+    const o = pedido.o;
+    if (!o || typeof o !== 'object' || Array.isArray(o) || !Object.keys(o).length ||
+        Object.entries(o).some(([chave, valor]) => !PECAS.has(chave) ||
+          !Array.isArray(valor) || valor.length !== 2 ||
+          valor.some(n => typeof n !== 'number' || !Number.isFinite(n) ||
+            Math.abs(n) > 80 || !Number.isInteger(n * 2)) ||
+          valor.every(n => n === 0))) {
+      erros.o = 'Deslocamento inválido.';
     }
   }
   return erros;
@@ -68,18 +83,14 @@ export function decodificarPedido(codigo) {
 export function mensagemPedido(pedido, paleta = []) {
   exigirValido(pedido);
   const cor = id => paleta.find(item => item.id === id)?.nome ?? id;
-  const [ano, mes, dia] = pedido.d.split('-');
-  const peso = (pedido.g / 1000).toLocaleString('pt-BR', {
-    minimumFractionDigits: 3, maximumFractionDigits: 3,
-  });
   return `Olá, Artlumi! Quero pedir uma letra de nascimento.
 
 Letra: ${pedido.l}
 Nome: ${pedido.n}
-Data: ${dia}/${mes}/${ano}
+Data: ${formatarData(pedido.d)}
 Hora: ${pedido.h}
-Peso: ${peso} kg
-Altura: ${pedido.a} cm
+Peso: ${formatarPeso(pedido.g)}
+Altura: ${formatarAltura(pedido.a)}
 Cor da letra: ${cor(pedido.c.letra)}
 Cor das plaquinhas: ${cor(pedido.c.plaquinhas)}
 Cor dos relevos: ${cor(pedido.c.relevos)}

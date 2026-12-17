@@ -4,12 +4,12 @@
 
 Site estático em `catalog.artlumi.com.br` (GitHub Pages, repositório `Washingtonban/catalogo`). Cada produto pode ser personalizado: a pessoa escolhe textos e cores da nossa paleta de filamentos, vê uma prévia 3D no navegador, confere e manda o pedido pronto para o WhatsApp da Artlumi (5541991395612). Não há pagamento nem conta no site; o preço é combinado na conversa.
 
-Primeiro produto: **letra de nascimento em pé** — letra grossa (Andika Bold, 180 mm de altura, 22 mm de espessura) que fica em pé, com o nome em cursiva (Playwrite BR) e quatro plaquinhas autorais do gerador `letra-nascimento` (calendário, despertador, cartão de peso e régua) encaixadas em rebaixos na frente.
+Primeiro produto: **letra de nascimento em pé** — letra grossa (contorno Cooper pronto no layout, 180 mm de altura, 22 mm de espessura) que fica em pé, com o nome em Pacifico Regular e quatro plaquinhas autorais do gerador `letra-nascimento` (`relogio`, `nuvem-data`, `regua` e `cartao-peso-x`) encaixadas em rebaixos na frente. Os textos das plaquinhas usam Barlow Condensed Medium.
 
 Decisões do usuário (16/12/2026):
 - Plaquinhas: as autorais do `artlumi-studio/produtos/letra-nascimento`, não as do Birth Stats das fotos (BY-NC, só protótipo).
 - Formato: em pé, como o S do Samuel (LAB-3), e não plana.
-- Nada de fonte Adobe (Cooper) ou contorno de terceiro no site; só fontes OFL.
+- A fonte Cooper não é distribuída pelo site: somente o contorno já exportado no layout. As fontes de texto distribuídas são OFL.
 
 ## Para agentes
 
@@ -22,15 +22,15 @@ Decisões do usuário (16/12/2026):
 ### Partes
 
 **A. Exportador e produção (`artlumi-studio/produtos/letra-em-pe/`)**
-- Letra: glifo maiúsculo da Andika Bold escalado para 180 mm de altura e espessura de 22 mm. Apoio: linha de contato horizontal na base, como em `lab/LAB-3/em-pe/gerar.py` (`horizontal_contact`). Se o contato for menor que 40 mm, corta-se a base em linha reta, subindo até atingir 40 mm, com corte máximo de 6 mm. O centro de área precisa cair dentro do contato, com margem de 5 mm. Se não der, a letra fica `ok: false` com o motivo.
+- Letra: contorno Cooper pré-calculado pelo exportador para 180 mm de altura e espessura de 22 mm. A fonte Cooper não está no repositório do site. Apoio: linha de contato horizontal na base, como em `lab/LAB-3/em-pe/gerar.py` (`horizontal_contact`). Se o contato for menor que 40 mm, corta-se a base em linha reta, subindo até atingir 40 mm, com corte máximo de 6 mm. O centro de área precisa cair dentro do contato, com margem de 5 mm. Se não der, a letra fica `ok: false` com o motivo.
 - Rebaixos: 1 mm de fundo para as plaquinhas e 4 mm para o nome, com folga de 0,10 mm por lado; 1,2 mm de distância da borda e 1,5 mm entre peças (regras do LAB-3).
 - Plaquinhas: as quatro do `letra-nascimento`, com escala entre 0,70 e 1,00 (maior é melhor) e giro em {0, ±15, ±30, ±90}. Nome: faixa reservada para o nome cursivo, com largura de pelo menos 70 mm e altura de 18 a 22 mm, a 0° ou ±90°. Todas as cinco peças precisam caber; senão a letra fica `ok: false`.
 - Produção: `pedido.py <código>` decodifica o código do pedido (abaixo) e grava, numa pasta de pedido, letra com rebaixos, plaquinhas com textos, nome e 3MF Bambu com as cores escolhidas (`lib/bambu_multipart_3mf.py`), além de uma prévia PNG.
 
 **B. Site (`catalogo/`)**
-- HTML, CSS e JS sem build (módulos ES), como o `artlumi-site`. Bibliotecas copiadas em `assets/vendor/` com as licenças: three.js com OrbitControls e opentype.js. Fontes OFL em `assets/fonts/`, com os arquivos de licença.
+- HTML, CSS e JS sem build (módulos ES), como o `artlumi-site`. Bibliotecas copiadas em `assets/vendor/` com as licenças: three.js com OrbitControls e opentype.js. Pacifico Regular (nome) e Barlow Condensed Medium (plaquinhas) em `assets/fonts/`, com os arquivos de licença OFL.
 - Páginas: `/` (grade de produtos, por enquanto um só) e `/letra-nascimento/` (personalizador).
-- Personalizador: letra (só as `ok: true`), nome (1 a 14 caracteres, letras com acento, espaço e hífen), data (dd/mm/aaaa), hora (hh:mm), peso em gramas (300 a 6000, mostrado como "2,944 kg") e altura em cm (30 a 65). Cores, cada uma escolhida na paleta: letra, plaquinhas, relevos e nome. Prévia 3D com giro, vista de frente por padrão e atualização ao digitar (com debounce). Os textos de exemplo são inventados ("Maria", 05/03/2026, 14:30, 3250 g, 49 cm), nunca dados de um cliente real.
+- Personalizador: letra (só as `ok: true`), nome (1 a 14 caracteres, letras com acento, espaço e hífen), data (entrada ISO; na plaquinha `dd-mm-aaaa` em uma linha), hora (hh:mm), peso em gramas (300 a 6000, mostrado com três casas como "3,108 kg") e altura em cm (30 a 65, uma casa decimal como "48,5 cm"). Cores, cada uma escolhida na paleta: letra, plaquinhas, relevos e nome. Prévia 3D com giro, vista de frente por padrão e atualização ao digitar (com debounce). Os textos de exemplo são inventados ("Maria", 22-10-2025, 11:55, 3108 g, 48,5 cm), nunca dados de um cliente real.
 - Conferência: um resumo com a prévia congelada e a caixa "Conferi nomes, datas e cores" libera o botão **Enviar pedido pelo WhatsApp**, que abre `https://wa.me/5541991395612?text=<mensagem>`.
 - Mensagem: lista legível dos campos e cores e, no fim, `Código: LN1-<base64url do JSON compacto>`.
 - Paleta: `assets/paleta.json` com os PLA que temos, cada um com `id`, `nome` e `hex`, e `aproximada: true` quando a cor não foi medida.
@@ -45,16 +45,16 @@ Unidades em mm. Origem: canto inferior esquerdo do contorno da letra, com y para
 {
   "versao": 1,
   "letra": {"altura_mm": 180, "espessura_mm": 22, "rebaixo_plaquinha_mm": 1, "rebaixo_nome_mm": 4},
-  "fontes": {"nome": "PlaywriteBR.ttf", "texto": "Andika-Bold.ttf"},
+  "fontes": {"nome": "Pacifico-Regular.ttf", "texto": "BarlowCondensed-Medium.ttf"},
   "nome": {"espessura_mm": 4, "engrossar_mm": 0.9, "tracking_mm": -3.5},
   "plaquinhas": {
-    "calendario": {
+    "nuvem-data": {
       "espessura_mm": 3, "relevo_mm": 1,
       "base": [<polígono>],
       "relevos_fixos": [<polígono>],
-      "textos": [{"campo": "data", "parte": "dia_mes|ano|...", "centro": [x, y], "altura_mm": 6.5, "largura_max_mm": 23, "giro": 0}]
+      "textos": [{"campo": "data", "parte": "completa", "centro": [x, y], "altura_mm": 5.3, "largura_max_mm": 32.62, "giro": 0}]
     },
-    "despertador": {}, "cartao-peso": {}, "regua": {}
+    "relogio": {}, "regua": {}, "cartao-peso-x": {}
   },
   "letras": {
     "S": {
@@ -62,7 +62,7 @@ Unidades em mm. Origem: canto inferior esquerdo do contorno da letra, com y para
       "contorno": [<polígono>],
       "apoio": {"corte_mm": 0, "contato_mm": 48.7},
       "itens": {
-        "calendario": {"pos": [x, y], "giro": 0, "escala": 0.85},
+        "nuvem-data": {"pos": [x, y], "giro": 0, "escala": 1},
         "nome": {"centro": [x, y], "giro": 0, "largura_max_mm": 120, "altura_mm": 20}
       }
     }
@@ -74,7 +74,11 @@ Coordenadas das plaquinhas são locais (centro em 0,0); o site aplica escala, gi
 
 ### Código do pedido `LN1-…`
 
-JSON compacto `{"v":1,"p":"letra-nascimento","l":"S","n":"Maria","d":"2026-03-05","h":"14:30","g":3250,"a":49,"c":{"letra":"azul-gelo","plaquinhas":"branco","relevos":"azul-marinho","nome":"azul-marinho"}}` em base64url, sem preenchimento. O site e o `pedido.py` validam os mesmos limites.
+JSON compacto `{"v":1,"p":"letra-nascimento","l":"S","n":"Maria","d":"2025-10-22","h":"11:55","g":3108,"a":48.5,"c":{"letra":"azul-gelo","plaquinhas":"branco","relevos":"azul-marinho","nome":"azul-marinho"}}` em base64url, sem preenchimento. O site e o `pedido.py` validam os mesmos limites.
+
+O campo opcional `o` contém deslocamentos em mm no sistema do layout, com x para a direita e y para cima. Exemplo: `"o":{"nome":[-0.5,2],"relogio":[1,0]}`. Chaves permitidas: `nome`, `relogio`, `nuvem-data`, `regua`, `cartao-peso-x`. Cada coordenada é múltiplo de 0,5 e fica entre -80 e 80. Pares `[0,0]` e o objeto vazio são omitidos. Pedido sem `o` usa as posições padrão e mantém o código LN1 antigo. A posição final soma o deslocamento a `itens[chave].pos` ou `itens.nome.centro`; giro e escala permanecem iguais.
+
+Posição válida: ao menos 50% da base de cada plaquinha e 60% do nome sobre a letra; bases de plaquinhas separadas por 1,5 mm; base de plaquinha separada por 1,5 mm do rebaixo do nome (contorno + 0,2 mm). Rebaixos existem apenas onde há letra. A produção é a autoridade dessas regras e informa a peça e a regra na mensagem de erro. O site testa as mesmas regras na prévia; ao soltar uma posição inválida, volta à última posição válida. Mudar letra ou nome zera todos os deslocamentos.
 
 ### Fora da v1
 

@@ -8,10 +8,12 @@ Para rodar localmente, na raiz: `python3 -m http.server 8000`. Abra `http://loca
 
 ## Para agentes
 
-O contrato entre exportador e site está em `assets/letra/layout.json` e documentado em `docs/2026-12-16-catalogo-design.md`. O fixture atual contém só a letra S. Para atualizar a geometria, rode o exportador `artlumi-studio/produtos/letra-em-pe/source/exportar.py` no repositório `artlumi-studio` e substitua `assets/letra/layout.json` pelo arquivo exportado. Preserve a versão e o contrato; o site lê apenas o JSON.
+O contrato entre exportador e site está em `assets/letra/layout.json` e documentado em `docs/2026-12-16-catalogo-design.md`. O layout atual contém A–Z; as letras com `ok: false` não aparecem no seletor. Para atualizar a geometria, rode o exportador `artlumi-studio/produtos/letra-em-pe/source/exportar.py` no repositório `artlumi-studio` e substitua `assets/letra/layout.json` pelo arquivo exportado. Preserve a versão e o contrato; o site lê apenas o JSON. O contorno Cooper da letra já vem pronto no layout; a fonte Cooper não é distribuída pelo site.
 
-Rode `npm test` para os módulos puros. `LN1-` contém JSON UTF-8 compacto em base64url sem padding.
+Rode `npm test` para os módulos puros. `LN1-` contém JSON UTF-8 compacto em base64url sem padding. As plaquinhas do layout são `relogio`, `nuvem-data`, `regua` e `cartao-peso-x`; exibem hora `11:55`, data `22-10-2025` em uma linha, altura `48,5 cm` e peso `3,108 kg` calculado dos gramas. O código LN1 mantém data ISO, peso em gramas e altura numérica para o `pedido.py`.
 
-As bibliotecas locais de prévia 3D devem ficar em `assets/vendor/`: `three.module.js`, `three.core.js`, `OrbitControls.js`, `opentype.min.js` e suas licenças. Após copiar os arquivos, defina `three` e `opentype` como `true` em `assets/vendor/manifest.json`. Sem eles, a página mostra uma prévia 2D ilustrativa. As fontes OFL estão em `assets/fonts/`.
+Na prévia 3D, nome e plaquinhas podem ser arrastados na face da letra. O pedido inclui `o` somente quando há deslocamentos: cada chave de peça mapeia para `[dx,dy]` em mm, em passos de 0,5 mm e no máximo 80 mm por eixo. A ausência de `o` preserva exatamente o código LN1 anterior. Ao mudar letra ou nome, o site zera todos os deslocamentos, pois o contorno disponível pode mudar. O botão **Voltar ao padrão** também zera `o`.
+
+As bibliotecas locais de prévia 3D devem ficar em `assets/vendor/`: `three.module.js`, `three.core.js`, `OrbitControls.js`, `opentype.min.js` e suas licenças. Após copiar os arquivos, defina `three` e `opentype` como `true` em `assets/vendor/manifest.json`. Sem eles, a página mostra uma prévia 2D ilustrativa. O nome usa Pacifico Regular e os textos das plaquinhas usam Barlow Condensed Medium nas duas prévias. As fontes e respectivas licenças OFL estão em `assets/fonts/`.
 
 Para publicar: configure GitHub Pages na branch principal, pasta raiz; publique os arquivos estáticos. `CNAME` define `catalog.artlumi.com.br` e `.nojekyll` evita processamento Jekyll. Atualize os parâmetros `?v=` ao mudar CSS ou JS.

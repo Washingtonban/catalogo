@@ -1,14 +1,22 @@
+export function formatarData(data) {
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}-${mes}-${ano}`;
+}
+
+export function formatarAltura(altura) {
+  return `${altura.toFixed(1).replace('.', ',')} cm`;
+}
+
+export function formatarPeso(gramas) {
+  return `${(gramas / 1000).toFixed(3).replace('.', ',')} kg`;
+}
+
 export function valorTexto(desc, pedido) {
-  const [ano, mes, dia] = pedido.d.split('-');
   const valores = {
-    data: { dia_mes: `${dia}/${mes}`, ano, completa: `${dia}/${mes}/${ano}` },
+    data: { completa: formatarData(pedido.d) },
     hora: { completa: pedido.h },
-    peso: {
-      completo: `${(pedido.g / 1000).toLocaleString('pt-BR', {
-        minimumFractionDigits: 3, maximumFractionDigits: 3,
-      })} kg`,
-    },
-    altura: { completa: `${pedido.a} cm` },
+    peso: { completa: formatarPeso(pedido.g) },
+    altura: { completa: formatarAltura(pedido.a) },
   };
   return valores[desc.campo]?.[desc.parte] ?? '';
 }

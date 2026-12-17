@@ -1,6 +1,7 @@
-import { validarPedido, mensagemPedido, urlWhatsApp } from './pedido.js?v=4';
-import { areaAssinada, classificarContornos, transformarPoligono, poligonoParaShape } from './geometria.js?v=4';
-import { valorTexto, giroLegivel } from './textos.js?v=4';
+import { validarPedido, mensagemPedido, urlWhatsApp } from './pedido.js?v=7';
+import { areaAssinada, classificarContornos, transformarPoligono, poligonoParaShape } from './geometria.js?v=5';
+import { valorTexto, giroLegivel } from './textos.js?v=6';
+import { ajustarDeslocamento, validarPosicao } from './arraste.js?v=1';
 
 const $ = id => document.getElementById(id);
 const [layout, paleta] = await Promise.all([
@@ -9,8 +10,10 @@ const [layout, paleta] = await Promise.all([
 ]);
 const letras = Object.entries(layout.letras).filter(([, item]) => item.ok).map(([letra]) => letra);
 const escolhidas = {
-  letra: 'azul-gelo', plaquinhas: 'branco', relevos: 'azul-marinho', nome: 'azul-marinho',
+  letra: 'branco-osso', plaquinhas: 'azul-gelo', relevos: 'azul-marinho', nome: 'azul-marinho',
 };
+const captura = new URLSearchParams(location.search).get('captura') === '1';
+if (captura) document.body.classList.add('captura');
 const rotulos = {
   letra: 'Cor da letra', plaquinhas: 'Cor das plaquinhas',
   relevos: 'Cor dos relevos', nome: 'Cor do nome',
@@ -47,17 +50,32 @@ for (const [tipo, rotulo] of Object.entries(rotulos)) {
 }
 
 function pedido() {
-  return {
+  const p = {
     v: 1, p: 'letra-nascimento', l: $('l').value, n: $('n').value.trim(),
     d: $('d').value, h: $('h').value, g: Number($('g').value),
     a: Number($('a').value), c: { ...escolhidas },
   };
+  if (Object.keys(deslocamentos).length) p.o = { ...deslocamentos };
+  return p;
 }
 
 const preview = $('preview');
-let THREE, renderer, scene, camera, controls, fontNome, fontTexto, fallbackCanvas, piece;
+let THREE, renderer, scene, camera, controls, fontNome, fontTexto, fallbackCanvas, piece, floor, plaNormal;
+const materiais = new Map();
 let ready3d = false;
+let deslocamentos = {};
+let nomePoligonos = [];
+let raycaster, drag = null;
 const origem = { x: 0, y: 0, altura: layout.letra.altura_mm };
+const posicao = (fit, chave) => {
+  const base = fit.pos ?? fit.centro;
+  const [dx,dy] = deslocamentos[chave] ?? [0,0];
+  return [base[0]+dx,base[1]+dy];
+};
+const transladar = (polys, dx, dy) => polys.map(poly => ({
+  exterior: poly.exterior.map(([x,y])=>[x+dx,y+dy]),
+  furos: (poly.furos??[]).map(furo=>furo.map(([x,y])=>[x+dx,y+dy])),
+}));
 
 function limitesLetra(item) {
   const pontos = item.contorno.flatMap(poly => poly.exterior);
@@ -87,8 +105,8 @@ function enquadrar(item) {
   const altura = b.maxY - b.minY;
   const aspecto = preview.clientWidth / preview.clientHeight;
   const fov = camera.fov * Math.PI / 180;
-  const distancia = Math.max(altura / 2, largura / (2 * aspecto)) / Math.tan(fov / 2) * 1.2;
-  camera.position.set(distancia * 0.12, distancia * 0.08, distancia);
+  const distancia = Math.max(altura / 2, largura / (2 * aspecto)) / Math.tan(fov / 2) * 1.32;
+  camera.position.set(distancia * 0.34, distancia * 0.13, distancia * 0.94);
   camera.near = Math.max(0.1, distancia / 100);
   camera.far = distancia * 5;
   camera.updateProjectionMatrix();
@@ -106,7 +124,9 @@ async function init3D() {
   const vendor = await fetch('/assets/vendor/manifest.json').then(response => response.json());
   if (!vendor.three || !vendor.opentype) return false;
   THREE = await import('/assets/vendor/three.module.js');
-  const { OrbitControls } = await import('/assets/vendor/OrbitControls.js');
+  const [{ OrbitControls }, { RoomEnvironment }] = await Promise.all([
+    import('/assets/vendor/OrbitControls.js'), import('/assets/vendor/RoomEnvironment.js'),
+  ]);
   await new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = '/assets/vendor/opentype.min.js';
@@ -118,31 +138,63 @@ async function init3D() {
     carregarFonte(layout.fontes.nome), carregarFonte(layout.fontes.texto),
   ]);
 
-  renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+  renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(preview.clientWidth, preview.clientHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1;
   preview.append(renderer.domElement);
   scene = new THREE.Scene();
-  scene.background = new THREE.Color('#eee8dd');
+  if (captura) {
+    scene.background = new THREE.Color('#faf8f3');
+  } else {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const gradient = ctx.createLinearGradient(0, 0, 256, 256);
+    gradient.addColorStop(0, '#fffdf8');
+    gradient.addColorStop(1, '#e9e2d7');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 256, 256);
+    const background = new THREE.CanvasTexture(canvas);
+    background.colorSpace = THREE.SRGBColorSpace;
+    scene.background = background;
+  }
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const environment = pmrem.fromScene(room, 0.04);
+  scene.environment = environment.texture;
+  scene.environmentIntensity = 0.65;
+  room.dispose();
+  pmrem.dispose();
   camera = new THREE.PerspectiveCamera(35, preview.clientWidth / preview.clientHeight, 0.1, 2000);
   controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8b806f, 2));
-  const light = new THREE.DirectionalLight(0xffffff, 2.6);
+  controls.enableDamping = !captura;
+  controls.enabled = !captura;
+  raycaster = new THREE.Raycaster();
+  renderer.domElement.style.touchAction = 'none';
+  renderer.domElement.addEventListener('pointerdown', iniciarArraste);
+  renderer.domElement.addEventListener('pointermove', moverArraste);
+  renderer.domElement.addEventListener('pointerup', terminarArraste);
+  renderer.domElement.addEventListener('pointercancel', terminarArraste);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb6aa98, 0.35));
+  const light = new THREE.DirectionalLight(0xfff8ec, 2.1);
   light.position.set(-90, 170, 210);
   light.castShadow = true;
-  light.shadow.mapSize.set(1024, 1024);
+  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.bias = -0.00015;
+  light.shadow.normalBias = 0.02;
   light.shadow.camera.left = -220;
   light.shadow.camera.right = 220;
   light.shadow.camera.top = 220;
   light.shadow.camera.bottom = -220;
   scene.add(light);
-  const floor = new THREE.Mesh(
+  floor = new THREE.Mesh(
     new THREE.PlaneGeometry(600, 500),
-    new THREE.MeshStandardMaterial({ color: '#e4dacb', roughness: 1 }),
+    new THREE.ShadowMaterial({ color: '#716b63', opacity: 0.14 }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -153,24 +205,59 @@ async function init3D() {
     camera.aspect = preview.clientWidth / preview.clientHeight;
     if (piece) enquadrar(layout.letras[$('l').value]);
     else camera.updateProjectionMatrix();
+    if (captura && piece) renderer.render(scene, camera);
   }).observe(preview);
   function frame() {
     controls.update();
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
-  frame();
+  if (!captura) frame();
   return true;
 }
 
-function material(color) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.74, side: THREE.DoubleSide });
+function normalDeCamadas() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgb(128,128,255)';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 8) {
+    ctx.fillStyle = 'rgb(128,121,255)';
+    ctx.fillRect(0, y, 128, 1);
+    ctx.fillStyle = 'rgb(128,135,255)';
+    ctx.fillRect(0, y + 1, 128, 1);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1 / 32, 1 / 3);
+  return texture;
 }
 
-function addShape(shape, depth, color, z, parent) {
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 8 });
+function material(color) {
+  if (!plaNormal) plaNormal = normalDeCamadas();
+  if (!materiais.has(color)) {
+    materiais.set(color, new THREE.MeshStandardMaterial({
+      color, roughness: 0.52, metalness: 0, normalMap: plaNormal,
+      normalScale: new THREE.Vector2(0.07, 0.07), side: THREE.DoubleSide,
+    }));
+  }
+  return materiais.get(color);
+}
+
+function extrusao(shape, depth, bevel, curveSegments) {
+  const borda = Math.min(bevel, depth / 4);
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: depth - 2 * borda, bevelEnabled: true,
+    bevelThickness: borda, bevelSize: borda, bevelSegments: 2, curveSegments,
+  });
+}
+
+function addShape(shape, depth, color, z, parent, bevel = 0.25) {
+  const borda = Math.min(bevel, depth / 4);
+  const geometry = extrusao(shape, depth, borda, 8);
   const mesh = new THREE.Mesh(geometry, material(color));
-  mesh.position.z = z;
+  mesh.position.z = z + borda;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   parent.add(mesh);
@@ -219,34 +306,32 @@ function textMeshes(text, font, center, height, maxWidth, depth, color, z, paren
   font.forEachGlyph(text, 0, 0, height * 1.5, {}, (glyph, x, y, size) => {
     poligonos.push(...classificarContornos(contornosDoGlifo(glyph, x, y, size)));
   });
-  if (!poligonos.length) return;
+  if (!poligonos.length) return null;
   const shapes = poligonos.map(poly => poligonoParaShape(poly, THREE));
-  const geometry = new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: false, curveSegments: 5 });
+  const borda = Math.min(0.25, depth / 4);
+  const geometry = extrusao(shapes, depth, borda, 5);
   geometry.computeBoundingBox();
   const box = geometry.boundingBox;
   const width = box.max.x - box.min.x;
   const tall = box.max.y - box.min.y;
-  if (!width || !tall) return;
+  if (!width || !tall) return null;
   const scale = Math.min(height / tall, maxWidth / width);
-  geometry.translate(-(box.min.x + box.max.x) / 2, -(box.min.y + box.max.y) / 2, 0);
+  const cx=(box.min.x+box.max.x)/2, cy=(box.min.y+box.max.y)/2;
+  geometry.translate(-cx, -cy, 0);
   const mesh = new THREE.Mesh(geometry, material(color));
   mesh.scale.set(scale, -scale, 1);
-  mesh.position.set(...pontoLocal(center), z);
+  mesh.position.set(...pontoLocal(center), z + borda);
   mesh.rotation.z = giro * Math.PI / 180;
   mesh.castShadow = true;
   parent.add(mesh);
-}
-
-function slotNome(nome) {
-  const largura = nome.largura_max_mm;
-  const altura = nome.altura_mm;
-  const pontos = [
-    [-largura / 2, -altura / 2], [largura / 2, -altura / 2],
-    [largura / 2, altura / 2], [-largura / 2, altura / 2],
-  ];
-  return transformarPoligono({ exterior: pontos, furos: [] }, {
-    pos: pontoLocal(nome.centro), giro: nome.giro,
-  });
+  const a=giro*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+  const ponto=([x,y])=>{
+    const px=(x-cx)*scale, py=-(y-cy)*scale;
+    return [center[0]+px*c-py*s,center[1]+px*s+py*c];
+  };
+  return poligonos.map(poly=>({
+    exterior:poly.exterior.map(ponto),furos:poly.furos.map(hole=>hole.map(ponto)),
+  }));
 }
 
 function inside(point, polygon) {
@@ -273,14 +358,14 @@ function letraCamada(item, z, depth, slots, color) {
         shape.holes.push(hole);
       }
     }
-    addShape(shape, depth, color, z, piece);
+    addShape(shape, depth, color, z, piece, 0.4);
   }
 }
 
-function draw3D(p) {
+function draw3D(p, reframe = true, invalidKey = null) {
   if (piece) {
     scene.remove(piece);
-    piece.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
+    piece.traverse(obj => obj.geometry?.dispose());
   }
   const item = layout.letras[p.l];
   const bounds = posicionarOrigem(item);
@@ -289,53 +374,71 @@ function draw3D(p) {
   const face = layout.letra.espessura_mm;
   const nameDepth = layout.letra.rebaixo_nome_mm;
   const plaqueDepth = layout.letra.rebaixo_plaquinha_mm;
-  const nameSlot = item.itens.nome ? [slotNome(item.itens.nome)] : [];
   const plaqueSlots = [];
+  const nome = item.itens.nome;
+  let nameSlots = [];
+  if (nome) {
+    const grupo = new THREE.Group();
+    grupo.userData.arraste = 'nome';
+    piece.add(grupo);
+    nameSlots = textMeshes(p.n, fontNome, posicao(nome,'nome'), nome.altura_mm,
+      nome.largura_max_mm, layout.nome.espessura_mm,
+      invalidKey === 'nome' ? '#e33b35' : cor(p.c.nome),
+      face - nameDepth + 0.05, grupo, nome.giro) ?? [];
+  }
+  nomePoligonos = nameSlots;
   for (const [key, plaque] of Object.entries(layout.plaquinhas)) {
     const fit = item.itens[key];
     if (!fit) continue;
     for (const poly of plaque.base) {
       plaqueSlots.push(transformarPoligono(poly, {
-        ...fit, escala: fit.escala * 1.006, pos: pontoLocal(fit.pos),
+        ...fit, escala: fit.escala * 1.006, pos: pontoLocal(posicao(fit,key)),
       }));
     }
   }
   letraCamada(item, 0, face - nameDepth, [], cor(p.c.letra));
-  letraCamada(item, face - nameDepth, nameDepth - plaqueDepth, nameSlot, cor(p.c.letra));
-  letraCamada(item, face - plaqueDepth, plaqueDepth, [...nameSlot, ...plaqueSlots], cor(p.c.letra));
+  const slotsNome = nameSlots.map(poly=>transformarPoligono(poly,{pos:[-origem.x,-origem.y]}));
+  letraCamada(item, face - nameDepth, nameDepth - plaqueDepth, slotsNome, cor(p.c.letra));
+  letraCamada(item, face - plaqueDepth, plaqueDepth, [...plaqueSlots,...slotsNome], cor(p.c.letra));
 
   for (const [key, plaque] of Object.entries(layout.plaquinhas)) {
     const fit = item.itens[key];
     if (!fit) continue;
-    const move = poly => transformarPoligono(poly, { ...fit, pos: pontoLocal(fit.pos) });
+    const grupo = new THREE.Group();
+    grupo.userData.arraste = key;
+    piece.add(grupo);
+    const fitPos = posicao(fit,key);
+    const move = poly => transformarPoligono(poly, { ...fit, pos: pontoLocal(fitPos) });
     for (const poly of plaque.base) {
-      addPolygon(move(poly), plaque.espessura_mm, cor(p.c.plaquinhas), face - plaqueDepth, piece);
+      addPolygon(move(poly), plaque.espessura_mm,
+        invalidKey === key ? '#e33b35' : cor(p.c.plaquinhas), face - plaqueDepth, grupo);
     }
     const top = face - plaqueDepth + plaque.espessura_mm;
     for (const poly of plaque.relevos_fixos ?? []) {
-      addPolygon(move(poly), plaque.relevo_mm, cor(p.c.relevos), top + 0.05, piece);
+      addPolygon(move(poly), plaque.relevo_mm, cor(p.c.relevos), top + 0.05, grupo);
     }
     for (const desc of plaque.textos ?? []) {
       const angle = fit.giro * Math.PI / 180;
       const [x, y] = desc.centro.map(value => value * fit.escala);
       const center = [
-        fit.pos[0] + x * Math.cos(angle) - y * Math.sin(angle),
-        fit.pos[1] + x * Math.sin(angle) + y * Math.cos(angle),
+        fitPos[0] + x * Math.cos(angle) - y * Math.sin(angle),
+        fitPos[1] + x * Math.sin(angle) + y * Math.cos(angle),
       ];
       textMeshes(valorTexto(desc, p), fontTexto, center,
         desc.altura_mm * fit.escala, desc.largura_max_mm * fit.escala,
-        plaque.relevo_mm, cor(p.c.relevos), top + 0.1, piece,
+        plaque.relevo_mm, cor(p.c.relevos), top + 0.1, grupo,
         fit.giro + giroLegivel(fit.giro, desc.giro));
     }
   }
-  const nome = item.itens.nome;
-  if (nome) {
-    textMeshes(p.n, fontNome, nome.centro, nome.altura_mm, nome.largura_max_mm,
-      layout.nome.espessura_mm, cor(p.c.nome), face - nameDepth + 0.05, piece, nome.giro);
+  floor.position.y = bounds.minY - origem.y - 0.5;
+  if (reframe) enquadrar(item);
+  if (captura) {
+    renderer.render(scene, camera);
+    requestAnimationFrame(() => {
+      renderer.render(scene, camera);
+      document.body.dataset.pronto = '1';
+    });
   }
-  const floor = scene.children.find(obj => obj.geometry?.type === 'PlaneGeometry');
-  if (floor) floor.position.y = bounds.minY - origem.y - 0.5;
-  enquadrar(item);
 }
 
 function drawFallback(p) {
@@ -377,24 +480,30 @@ function drawFallback(p) {
   for (const [key, plaque] of Object.entries(layout.plaquinhas)) {
     const fit = item.itens[key];
     if (!fit) continue;
+    const fitAtual = {...fit,pos:posicao(fit,key)};
     for (const poly of plaque.base) {
-      trace(transformarPoligono(poly, fit));
+      trace(transformarPoligono(poly, fitAtual));
       ctx.fillStyle = cor(p.c.plaquinhas);
-      ctx.fill();
+      ctx.fill('evenodd');
       ctx.strokeStyle = cor(p.c.relevos);
       ctx.lineWidth = 1;
       ctx.stroke();
+    }
+    for (const poly of plaque.relevos_fixos ?? []) {
+      trace(transformarPoligono(poly, fitAtual));
+      ctx.fillStyle = cor(p.c.relevos);
+      ctx.fill('evenodd');
     }
     for (const desc of plaque.textos ?? []) {
       const angle = fit.giro * Math.PI / 180;
       const [x, y] = desc.centro.map(value => value * fit.escala);
       ctx.save();
-      ctx.translate(fit.pos[0] + x * Math.cos(angle) - y * Math.sin(angle),
-        fit.pos[1] + x * Math.sin(angle) + y * Math.cos(angle));
+      ctx.translate(fitAtual.pos[0] + x * Math.cos(angle) - y * Math.sin(angle),
+        fitAtual.pos[1] + x * Math.sin(angle) + y * Math.cos(angle));
       ctx.rotate(-angle - giroLegivel(fit.giro, desc.giro) * Math.PI / 180);
       ctx.scale(1, -1);
       ctx.fillStyle = cor(p.c.relevos);
-      ctx.font = `bold ${desc.altura_mm * fit.escala}px sans-serif`;
+      ctx.font = `500 ${desc.altura_mm * fit.escala}px "Barlow Condensed"`;
       ctx.textAlign = 'center';
       ctx.fillText(valorTexto(desc, p), 0, 0, desc.largura_max_mm * fit.escala);
       ctx.restore();
@@ -402,14 +511,108 @@ function drawFallback(p) {
   }
   const nome = item.itens.nome;
   ctx.save();
-  ctx.translate(...nome.centro);
+  ctx.translate(...posicao(nome,'nome'));
   ctx.rotate(-nome.giro * Math.PI / 180);
   ctx.scale(1, -1);
   ctx.fillStyle = cor(p.c.nome);
-  ctx.font = `italic bold ${nome.altura_mm}px cursive`;
+  ctx.font = `${nome.altura_mm}px Pacifico`;
   ctx.textAlign = 'center';
   ctx.fillText(p.n, 0, 0, nome.largura_max_mm);
   ctx.restore();
+}
+
+function setDeslocamento(chave, offset) {
+  if (offset.every(n=>n===0)) delete deslocamentos[chave];
+  else deslocamentos[chave]=offset;
+}
+
+function apontar(event) {
+  const rect=renderer.domElement.getBoundingClientRect();
+  const mouse=new THREE.Vector2(
+    (event.clientX-rect.left)/rect.width*2-1,
+    -(event.clientY-rect.top)/rect.height*2+1,
+  );
+  raycaster.setFromCamera(mouse,camera);
+  return raycaster;
+}
+
+function chaveSobPonteiro(event) {
+  if (!piece) return null;
+  for (const hit of apontar(event).intersectObjects(piece.children,true)) {
+    let obj=hit.object;
+    while (obj && obj !== piece) {
+      if (obj.userData.arraste) return obj.userData.arraste;
+      obj=obj.parent;
+    }
+  }
+  return null;
+}
+
+function pontoNaFace(event) {
+  const plano=new THREE.Plane(new THREE.Vector3(0,0,1),-layout.letra.espessura_mm);
+  const ponto=new THREE.Vector3();
+  return apontar(event).ray.intersectPlane(plano,ponto) ? ponto : null;
+}
+
+function iniciarArraste(event) {
+  if (captura || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  const chave=chaveSobPonteiro(event);
+  const ponto=chave && pontoNaFace(event);
+  if (!ponto) return;
+  drag={id:event.pointerId,chave,inicio:ponto.clone(),
+    original:[...(deslocamentos[chave]??[0,0])],ultimo:[...(deslocamentos[chave]??[0,0])],valido:true};
+  controls.enabled=false;
+  renderer.domElement.setPointerCapture(event.pointerId);
+  renderer.domElement.style.cursor='grabbing';
+  event.preventDefault();
+}
+
+function moverArraste(event) {
+  if (!drag || drag.id !== event.pointerId) {
+    renderer.domElement.style.cursor=chaveSobPonteiro(event)?'grab':'auto';
+    return;
+  }
+  const ponto=pontoNaFace(event);
+  if (!ponto) return;
+  const offset=ajustarDeslocamento([
+    drag.original[0]+ponto.x-drag.inicio.x,
+    drag.original[1]+ponto.y-drag.inicio.y,
+  ]);
+  const anterior=deslocamentos[drag.chave]??[0,0];
+  if (offset[0]===anterior[0] && offset[1]===anterior[1]) return;
+  setDeslocamento(drag.chave,offset);
+  const item=layout.letras[$('l').value];
+  const bases={};
+  for (const [chave,placa] of Object.entries(layout.plaquinhas)) {
+    const fit=item.itens[chave];
+    if (fit) bases[chave]=placa.base.map(poly=>transformarPoligono(poly,{...fit,pos:posicao(fit,chave)}));
+  }
+  const nome=drag.chave==='nome'
+    ? transladar(nomePoligonos,offset[0]-anterior[0],offset[1]-anterior[1])
+    : nomePoligonos;
+  const erro=validarPosicao(drag.chave,item.contorno,bases,nome);
+  drag.valido=!erro;
+  if (!erro) drag.ultimo=offset;
+  draw3D(pedido(),false,erro?drag.chave:null);
+  $('preview-status').textContent=erro
+    ? `${drag.chave}: posição inválida (${erro.regra}). Solte para voltar à última posição válida.`
+    : 'Posição válida. Arraste para ajustar.';
+  event.preventDefault();
+}
+
+function terminarArraste(event) {
+  if (!drag || drag.id !== event.pointerId) return;
+  if (!drag.valido) {
+    setDeslocamento(drag.chave,drag.ultimo);
+    draw3D(pedido(),false);
+  }
+  drag=null;
+  controls.enabled=!captura;
+  renderer.domElement.style.cursor='auto';
+  $('preview-status').textContent='Arraste o nome e as plaquinhas para mudar a posição.';
+  $('review').hidden=true;
+  $('confirmed').checked=false;
+  event.preventDefault();
 }
 
 try {
@@ -417,7 +620,19 @@ try {
 } catch (error) {
   console.error('Prévia 3D:', error);
 }
-$('preview-status').textContent = ready3d ? 'Arraste para girar a peça.' : 'Prévia ilustrativa disponível.';
+if (!ready3d) {
+  try {
+    await Promise.all([
+      document.fonts.load('20px Pacifico'),
+      document.fonts.load('500 20px "Barlow Condensed"'),
+    ]);
+  } catch (error) {
+    console.error('Fontes da prévia 2D:', error);
+  }
+}
+$('preview-status').textContent = ready3d
+  ? 'Arraste o nome e as plaquinhas para mudar a posição.'
+  : 'Prévia ilustrativa disponível.';
 
 function redraw() {
   const p = pedido();
@@ -438,10 +653,22 @@ function changed() {
   timer = setTimeout(redraw, 250);
 }
 $('form').addEventListener('input', changed);
-$('l').addEventListener('change', changed);
+// A geometria da letra e do texto muda; começar do layout evita carregar offsets inválidos.
+for (const campo of ['l','n']) {
+  $(campo).addEventListener(campo==='l'?'change':'input',()=>{
+    deslocamentos={};
+    changed();
+  });
+}
+$('reset-positions').addEventListener('click',()=>{
+  deslocamentos={};
+  changed();
+  redraw();
+});
 redraw();
 
 function snapshot() {
+  if (ready3d) renderer.render(scene, camera);
   return (ready3d ? renderer.domElement : fallbackCanvas).toDataURL('image/png');
 }
 function setSend(enabled, p) {
