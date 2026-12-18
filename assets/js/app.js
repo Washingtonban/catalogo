@@ -5,7 +5,7 @@ import { ajustarDeslocamento, avisosPosicao } from './arraste.js?v=3';
 
 const $ = id => document.getElementById(id);
 const [layout, paleta] = await Promise.all([
-  fetch('/assets/letra/layout.json?v=2').then(response => response.json()),
+  fetch('/assets/letra/layout.json?v=3').then(response => response.json()),
   fetch('/assets/paleta.json').then(response => response.json()),
 ]);
 const letras = Object.entries(layout.letras).filter(([, item]) => item.ok).map(([letra]) => letra);
