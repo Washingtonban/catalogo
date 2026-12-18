@@ -1,3 +1,5 @@
+// Igual a plaquinha_apoio_min_fracao da produção (teste de 17/12/2026; layout padrão usa 50%).
+export const APOIO_MIN_PLAQUINHA = 0.35;
 // Geometria em mm, independente de DOM e de Three.js.
 export function ajustarDeslocamento([dx, dy]) {
   return [dx, dy].map(n => Math.max(-80, Math.min(80, Math.round(n * 2) / 2)) || 0);
@@ -71,7 +73,7 @@ export function validarPosicao(chave, letra, bases, nome) {
   const falha = regra => ({ peca: chave, regra });
   if (chave === 'nome') {
     if (fracaoSobreLetra(nome,letra) < 0.6-1e-6) return falha('area-nome');
-  } else if (fracaoSobreLetra(bases[chave] ?? [],letra) < 0.5-1e-6) {
+  } else if (fracaoSobreLetra(bases[chave] ?? [],letra) < APOIO_MIN_PLAQUINHA-1e-6) {
     return falha('area-plaquinha');
   }
   if (chave !== 'nome') {

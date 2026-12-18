@@ -78,7 +78,7 @@ JSON compacto `{"v":1,"p":"letra-nascimento","l":"S","n":"Maria","d":"2025-10-22
 
 O campo opcional `o` contém deslocamentos em mm no sistema do layout, com x para a direita e y para cima. Exemplo: `"o":{"nome":[-0.5,2],"relogio":[1,0]}`. Chaves permitidas: `nome`, `relogio`, `nuvem-data`, `regua`, `cartao-peso-x`. Cada coordenada é múltiplo de 0,5 e fica entre -80 e 80. Pares `[0,0]` e o objeto vazio são omitidos. Pedido sem `o` usa as posições padrão e mantém o código LN1 antigo. A posição final soma o deslocamento a `itens[chave].pos` ou `itens.nome.centro`; giro e escala permanecem iguais.
 
-Posição válida: ao menos 50% da base de cada plaquinha e 60% do nome sobre a letra; bases de plaquinhas separadas por 1,5 mm; base de plaquinha separada por 1,5 mm do rebaixo do nome (contorno + 0,2 mm). Rebaixos existem apenas onde há letra. A produção é a autoridade dessas regras e informa a peça e a regra na mensagem de erro. O site testa as mesmas regras na prévia; ao soltar uma posição inválida, volta à última posição válida. Mudar letra ou nome zera todos os deslocamentos.
+Posição válida: ao menos 35% da base de cada plaquinha (teste desde 17/12/2026; o layout padrão usa 50%) e 60% do nome sobre a letra; bases de plaquinhas separadas por 1,5 mm; base de plaquinha separada por 1,5 mm do rebaixo do nome (contorno + 0,2 mm). Rebaixos existem apenas onde há letra. A produção é a autoridade dessas regras e informa a peça e a regra na mensagem de erro. O site testa as mesmas regras na prévia; ao soltar uma posição inválida, volta à última posição válida. Mudar letra ou nome zera todos os deslocamentos.
 
 ### Fora da v1
 

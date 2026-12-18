@@ -15,8 +15,10 @@ test('arredonda a 0,5 mm e limita deslocamentos a 80 mm',()=>{
   assert.deepEqual(ajustarDeslocamento([0.26,-100]),[0.5,-80]);
   assert.deepEqual(ajustarDeslocamento([80.4,-0.24]),[80,0]);
 });
-test('plaquinha precisa ter metade da base sobre a letra',()=>{
+test('plaquinha precisa ter 35% da base sobre a letra',()=>{
   assert.equal(validar('relogio',{relogio:[quad(19,2,21,4)]}),null);
+  assert.equal(validar('relogio',{relogio:[quad(19.2,2,21.2,4)]}),null);
+  assert.equal(validar('relogio',{relogio:[quad(19.4,2,21.4,4)]})?.regra,'area-plaquinha');
   assert.equal(validar('relogio',{relogio:[quad(19.5,2,21.5,4)]})?.regra,'area-plaquinha');
 });
 test('nome precisa ter 60% sobre a letra',()=>{

@@ -1,7 +1,7 @@
 import { validarPedido, mensagemPedido, urlWhatsApp } from './pedido.js?v=7';
 import { areaAssinada, classificarContornos, transformarPoligono, poligonoParaShape } from './geometria.js?v=5';
 import { valorTexto, giroLegivel } from './textos.js?v=6';
-import { ajustarDeslocamento, validarPosicao } from './arraste.js?v=1';
+import { ajustarDeslocamento, validarPosicao } from './arraste.js?v=2';
 
 const $ = id => document.getElementById(id);
 const [layout, paleta] = await Promise.all([
