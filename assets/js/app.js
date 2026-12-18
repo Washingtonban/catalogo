@@ -1,11 +1,11 @@
 import { validarPedido, mensagemPedido, urlWhatsApp, PLAQUINHAS } from './pedido.js?v=11';
-import { areaAssinada, classificarContornos, transformarPoligono, poligonoParaShape } from './geometria.js?v=5';
+import { areaAssinada, classificarContornos, transformarPoligono, poligonoParaShape, deslocamentoNomeApoio } from './geometria.js?v=6';
 import { valorTexto, giroLegivel } from './textos.js?v=6';
 import { ajustarDeslocamento, avisosPosicao } from './arraste.js?v=3';
 
 const $ = id => document.getElementById(id);
 const [layout, paleta] = await Promise.all([
-  fetch('/assets/letra/layout.json?v=3').then(response => response.json()),
+  fetch('/assets/letra/layout.json?v=4').then(response => response.json()),
   fetch('/assets/paleta.json').then(response => response.json()),
 ]);
 const letras = Object.entries(layout.letras).filter(([, item]) => item.ok).map(([letra]) => letra);
@@ -113,18 +113,31 @@ function pontoLocal([x, y]) {
   return [x - origem.x, y - origem.y];
 }
 
-function enquadrar(item) {
-  const b = limitesLetra(item);
-  const largura = b.maxX - b.minX;
-  const altura = b.maxY - b.minY;
+function enquadrar() {
+  if (!piece) return;
+  // Inclui todas as geometrias renderizadas: letra, nome, plaquinhas e relevos.
+  const box = new THREE.Box3().setFromObject(piece);
+  const centro = box.getCenter(new THREE.Vector3());
+  const direcao = new THREE.Vector3(0.34, 0.13, 0.94).normalize();
+  const direita = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direcao).normalize();
+  const cima = new THREE.Vector3().crossVectors(direcao, direita).normalize();
   const aspecto = preview.clientWidth / preview.clientHeight;
-  const fov = camera.fov * Math.PI / 180;
-  const distancia = Math.max(altura / 2, largura / (2 * aspecto)) / Math.tan(fov / 2) * 1.32;
-  camera.position.set(distancia * 0.34, distancia * 0.13, distancia * 0.94);
+  const tanV = Math.tan(camera.fov * Math.PI / 360);
+  const tanH = tanV * aspecto;
+  let distancia = 0;
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) {
+    for (const z of [box.min.z, box.max.z]) {
+      const ponto = new THREE.Vector3(x, y, z).sub(centro);
+      distancia = Math.max(distancia, ponto.dot(direcao) + Math.abs(ponto.dot(direita)) / tanH,
+        ponto.dot(direcao) + Math.abs(ponto.dot(cima)) / tanV);
+    }
+  }
+  distancia = Math.max(distancia * 1.12, 1);
+  camera.position.copy(centro).addScaledVector(direcao, distancia);
   camera.near = Math.max(0.1, distancia / 100);
   camera.far = distancia * 5;
   camera.updateProjectionMatrix();
-  controls.target.set(0, 0, layout.letra.espessura_mm / 2);
+  controls.target.copy(centro);
   controls.update();
 }
 
@@ -217,7 +230,7 @@ async function init3D() {
   new ResizeObserver(() => {
     renderer.setSize(preview.clientWidth, preview.clientHeight);
     camera.aspect = preview.clientWidth / preview.clientHeight;
-    if (piece) enquadrar(layout.letras[$('l').value]);
+    if (piece) enquadrar();
     else camera.updateProjectionMatrix();
     if (captura && piece) renderer.render(scene, camera);
   }).observe(preview);
@@ -315,7 +328,7 @@ function contornosDoGlifo(glyph, x, y, size) {
   return contornos;
 }
 
-function textMeshes(text, font, center, height, maxWidth, depth, color, z, parent, giro = 0) {
+function textMeshes(text, font, center, height, maxWidth, depth, color, z, parent, giro = 0, apoio = false, arrasteY = 0) {
   const poligonos = [];
   font.forEachGlyph(text, 0, 0, height * 1.5, {}, (glyph, x, y, size) => {
     poligonos.push(...classificarContornos(contornosDoGlifo(glyph, x, y, size)));
@@ -343,9 +356,15 @@ function textMeshes(text, font, center, height, maxWidth, depth, color, z, paren
     const px=(x-cx)*scale, py=-(y-cy)*scale;
     return [center[0]+px*c-py*s,center[1]+px*s+py*c];
   };
-  return poligonos.map(poly=>({
+  const contornos = poligonos.map(poly=>({
     exterior:poly.exterior.map(ponto),furos:poly.furos.map(hole=>hole.map(ponto)),
   }));
+  if (apoio) {
+    const dy = deslocamentoNomeApoio(contornos) + arrasteY;
+    mesh.position.y += dy;
+    return contornos.map(poly => transformarPoligono(poly, { pos: [0, dy] }));
+  }
+  return contornos;
 }
 
 function inside(point, polygon) {
@@ -395,10 +414,12 @@ function draw3D(p, reframe = true, invalidKey = null) {
     const grupo = new THREE.Group();
     grupo.userData.arraste = 'nome';
     piece.add(grupo);
-    nameSlots = textMeshes(p.n, fontNome, posicao(nome,'nome'), nome.altura_mm,
+    const [dx, dy] = deslocamentos.nome ?? [0, 0];
+    const centroNome = nome.apoio ? [nome.centro[0] + dx, 0] : posicao(nome, 'nome');
+    nameSlots = textMeshes(p.n, fontNome, centroNome, nome.altura_mm,
       nome.largura_max_mm, layout.nome.espessura_mm,
       invalidKey === 'nome' ? '#e33b35' : cor(p.c.nome),
-      face - nameDepth + 0.05, grupo, nome.giro) ?? [];
+      face - nameDepth + 0.05, grupo, nome.giro, nome.apoio, dy) ?? [];
   }
   nomePoligonos = nameSlots;
   for (const [key, plaque, fit] of pecasPresentes(p, item)) {
@@ -441,7 +462,7 @@ function draw3D(p, reframe = true, invalidKey = null) {
     }
   }
   floor.position.y = bounds.minY - origem.y - 0.5;
-  if (reframe) enquadrar(item);
+  if (reframe) enquadrar();
   if (captura) {
     renderer.render(scene, camera);
     requestAnimationFrame(() => {
@@ -524,12 +545,25 @@ function drawFallback(p) {
   }
   const nome = item.itens.nome;
   ctx.save();
-  ctx.translate(...posicao(nome,'nome'));
+  ctx.font = `${nome.altura_mm}px Pacifico`;
+  ctx.textAlign = 'center';
+  const [dx, dy] = deslocamentos.nome ?? [0, 0];
+  let centroNome = posicao(nome, 'nome');
+  if (nome.apoio) {
+    const medida = ctx.measureText(p.n);
+    const escalaX = medida.width ? Math.min(1, nome.largura_max_mm / medida.width) : 1;
+    const caixa = transformarPoligono({ exterior: [
+      [-medida.actualBoundingBoxLeft * escalaX, -medida.actualBoundingBoxDescent],
+      [medida.actualBoundingBoxRight * escalaX, -medida.actualBoundingBoxDescent],
+      [medida.actualBoundingBoxRight * escalaX, medida.actualBoundingBoxAscent],
+      [-medida.actualBoundingBoxLeft * escalaX, medida.actualBoundingBoxAscent],
+    ] }, { pos: [nome.centro[0], 0], giro: nome.giro });
+    centroNome = [nome.centro[0] + dx, deslocamentoNomeApoio([caixa]) + dy];
+  }
+  ctx.translate(...centroNome);
   ctx.rotate(-nome.giro * Math.PI / 180);
   ctx.scale(1, -1);
   ctx.fillStyle = cor(p.c.nome);
-  ctx.font = `${nome.altura_mm}px Pacifico`;
-  ctx.textAlign = 'center';
   ctx.fillText(p.n, 0, 0, nome.largura_max_mm);
   ctx.restore();
 }

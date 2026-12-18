@@ -12,6 +12,12 @@ export function transformarPoligono(poligono, { pos = [0, 0], giro = 0, escala =
   };
 }
 
+// Recebe os contornos já escalados, posicionados e girados em mm.
+export function deslocamentoNomeApoio(poligonos) {
+  const ys = poligonos.flatMap(poligono => poligono.exterior.map(([, y]) => y));
+  return ys.length ? -Math.min(...ys) : 0;
+}
+
 export function areaAssinada(contorno) {
   return contorno.reduce((area, [x, y], i) => {
     const [nx, ny] = contorno[(i + 1) % contorno.length];
