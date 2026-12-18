@@ -2,7 +2,7 @@
 export const APOIO_MIN_PLAQUINHA = 0.35;
 // Geometria em mm, independente de DOM e de Three.js.
 export function ajustarDeslocamento([dx, dy]) {
-  return [dx, dy].map(n => Math.max(-80, Math.min(80, Math.round(n * 2) / 2)) || 0);
+  return [dx, dy].map(n => Math.max(-220, Math.min(220, Math.round(n * 2) / 2)) || 0);
 }
 
 function dentroAnel([x, y], pontos) {
@@ -68,23 +68,31 @@ function distancia(a,b) {
   return menor;
 }
 
-// Retorna a primeira regra violada pela peça movida. Os polígonos já estão transformados.
+// Todas as regras são avisos; cada peça pode ter mais de um motivo.
+export function avisosPosicao(letra, bases, nome) {
+  const avisos = [];
+  const adicionar = (peca, regra) => avisos.push({peca, regra});
+  if (fracaoSobreLetra(nome, letra) < 0.6 - 1e-6) adicionar('nome', 'area-nome');
+  for (const [peca, polys] of Object.entries(bases)) {
+    if (fracaoSobreLetra(polys, letra) < APOIO_MIN_PLAQUINHA - 1e-6) adicionar(peca, 'area-plaquinha');
+    if (distancia(polys, nome) < 1.7 - 1e-6) {
+      adicionar(peca, 'distancia-nome');
+      adicionar('nome', `distancia-plaquinha:${peca}`);
+    }
+  }
+  const entradas = Object.entries(bases);
+  for (let i = 0; i < entradas.length; i++) {
+    for (let j = i + 1; j < entradas.length; j++) {
+      const [peca, a] = entradas[i], [outra, b] = entradas[j];
+      if (distancia(a, b) < 1.5 - 1e-6) {
+        adicionar(peca, `distancia-plaquinhas:${outra}`);
+        adicionar(outra, `distancia-plaquinhas:${peca}`);
+      }
+    }
+  }
+  return avisos;
+}
+
 export function validarPosicao(chave, letra, bases, nome) {
-  const falha = regra => ({ peca: chave, regra });
-  if (chave === 'nome') {
-    if (fracaoSobreLetra(nome,letra) < 0.6-1e-6) return falha('area-nome');
-  } else if (fracaoSobreLetra(bases[chave] ?? [],letra) < APOIO_MIN_PLAQUINHA-1e-6) {
-    return falha('area-plaquinha');
-  }
-  if (chave !== 'nome') {
-    for (const [outra,polys] of Object.entries(bases)) {
-      if (outra !== chave && distancia(bases[chave],polys) < 1.5-1e-6) return falha('distancia-plaquinhas');
-    }
-  }
-  for (const [placa,polys] of Object.entries(bases)) {
-    if (chave === 'nome' || chave === placa) {
-      if (distancia(polys,nome) < 1.7-1e-6) return falha('distancia-nome');
-    }
-  }
-  return null;
+  return avisosPosicao(letra, bases, nome).find(aviso => aviso.peca === chave) ?? null;
 }

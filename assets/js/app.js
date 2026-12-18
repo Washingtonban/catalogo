@@ -1,11 +1,11 @@
-import { validarPedido, mensagemPedido, urlWhatsApp } from './pedido.js?v=7';
+import { validarPedido, mensagemPedido, urlWhatsApp, PLAQUINHAS } from './pedido.js?v=11';
 import { areaAssinada, classificarContornos, transformarPoligono, poligonoParaShape } from './geometria.js?v=5';
 import { valorTexto, giroLegivel } from './textos.js?v=6';
-import { ajustarDeslocamento, validarPosicao } from './arraste.js?v=2';
+import { ajustarDeslocamento, avisosPosicao } from './arraste.js?v=3';
 
 const $ = id => document.getElementById(id);
 const [layout, paleta] = await Promise.all([
-  fetch('/assets/letra/layout.json').then(response => response.json()),
+  fetch('/assets/letra/layout.json?v=2').then(response => response.json()),
   fetch('/assets/paleta.json').then(response => response.json()),
 ]);
 const letras = Object.entries(layout.letras).filter(([, item]) => item.ok).map(([letra]) => letra);
@@ -55,8 +55,24 @@ function pedido() {
     d: $('d').value, h: $('h').value, g: Number($('g').value),
     a: Number($('a').value), c: { ...escolhidas },
   };
+  const removidas = PLAQUINHAS.filter(chave => !$(`plaque-${chave}`).checked);
+  if (removidas.length) p.s = removidas;
+  const extras = ['extra-1', 'extra-2'].filter(chave => $(chave).checked)
+    .map(chave => ({t: $(`${chave}-text`).value.trim()}));
+  if (extras.length) p.x = extras;
   if (Object.keys(deslocamentos).length) p.o = { ...deslocamentos };
   return p;
+}
+
+function pecasPresentes(p, item) {
+  const placas = PLAQUINHAS.filter(chave => !p.s?.includes(chave) && item.itens[chave])
+    .map(chave => [chave, layout.plaquinhas[chave], item.itens[chave]]);
+  for (let i = 0; i < (p.x?.length ?? 0); i++) {
+    const chave = `extra-${i + 1}`;
+    if (layout.extras?.base && item.itens[chave])
+      placas.push([chave, layout.extras, item.itens[chave]]);
+  }
+  return placas;
 }
 
 const preview = $('preview');
@@ -66,16 +82,13 @@ let ready3d = false;
 let deslocamentos = {};
 let nomePoligonos = [];
 let raycaster, drag = null;
+let avisosAtuais = [];
 const origem = { x: 0, y: 0, altura: layout.letra.altura_mm };
 const posicao = (fit, chave) => {
   const base = fit.pos ?? fit.centro;
   const [dx,dy] = deslocamentos[chave] ?? [0,0];
   return [base[0]+dx,base[1]+dy];
 };
-const transladar = (polys, dx, dy) => polys.map(poly => ({
-  exterior: poly.exterior.map(([x,y])=>[x+dx,y+dy]),
-  furos: (poly.furos??[]).map(furo=>furo.map(([x,y])=>[x+dx,y+dy])),
-}));
 
 function limitesLetra(item) {
   const pontos = item.contorno.flatMap(poly => poly.exterior);
@@ -387,9 +400,7 @@ function draw3D(p, reframe = true, invalidKey = null) {
       face - nameDepth + 0.05, grupo, nome.giro) ?? [];
   }
   nomePoligonos = nameSlots;
-  for (const [key, plaque] of Object.entries(layout.plaquinhas)) {
-    const fit = item.itens[key];
-    if (!fit) continue;
+  for (const [key, plaque, fit] of pecasPresentes(p, item)) {
     for (const poly of plaque.base) {
       plaqueSlots.push(transformarPoligono(poly, {
         ...fit, escala: fit.escala * 1.006, pos: pontoLocal(posicao(fit,key)),
@@ -401,9 +412,7 @@ function draw3D(p, reframe = true, invalidKey = null) {
   letraCamada(item, face - nameDepth, nameDepth - plaqueDepth, slotsNome, cor(p.c.letra));
   letraCamada(item, face - plaqueDepth, plaqueDepth, [...plaqueSlots,...slotsNome], cor(p.c.letra));
 
-  for (const [key, plaque] of Object.entries(layout.plaquinhas)) {
-    const fit = item.itens[key];
-    if (!fit) continue;
+  for (const [key, plaque, fit] of pecasPresentes(p, item)) {
     const grupo = new THREE.Group();
     grupo.userData.arraste = key;
     piece.add(grupo);
@@ -477,12 +486,15 @@ function drawFallback(p) {
     ctx.lineWidth = 2;
     ctx.stroke();
   }
-  for (const [key, plaque] of Object.entries(layout.plaquinhas)) {
-    const fit = item.itens[key];
-    if (!fit) continue;
+  for (const [key, plaque, fit] of pecasPresentes(p, item)) {
     const fitAtual = {...fit,pos:posicao(fit,key)};
     for (const poly of plaque.base) {
-      trace(transformarPoligono(poly, fitAtual));
+      const base = transformarPoligono(poly, fitAtual);
+      trace(base);
+      ctx.strokeStyle = '#5a5147';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      trace(base);
       ctx.fillStyle = cor(p.c.plaquinhas);
       ctx.fill('evenodd');
       ctx.strokeStyle = cor(p.c.relevos);
@@ -560,7 +572,7 @@ function iniciarArraste(event) {
   const ponto=chave && pontoNaFace(event);
   if (!ponto) return;
   drag={id:event.pointerId,chave,inicio:ponto.clone(),
-    original:[...(deslocamentos[chave]??[0,0])],ultimo:[...(deslocamentos[chave]??[0,0])],valido:true};
+    original:[...(deslocamentos[chave]??[0,0])]};
   controls.enabled=false;
   renderer.domElement.setPointerCapture(event.pointerId);
   renderer.domElement.style.cursor='grabbing';
@@ -581,35 +593,16 @@ function moverArraste(event) {
   const anterior=deslocamentos[drag.chave]??[0,0];
   if (offset[0]===anterior[0] && offset[1]===anterior[1]) return;
   setDeslocamento(drag.chave,offset);
-  const item=layout.letras[$('l').value];
-  const bases={};
-  for (const [chave,placa] of Object.entries(layout.plaquinhas)) {
-    const fit=item.itens[chave];
-    if (fit) bases[chave]=placa.base.map(poly=>transformarPoligono(poly,{...fit,pos:posicao(fit,chave)}));
-  }
-  const nome=drag.chave==='nome'
-    ? transladar(nomePoligonos,offset[0]-anterior[0],offset[1]-anterior[1])
-    : nomePoligonos;
-  const erro=validarPosicao(drag.chave,item.contorno,bases,nome);
-  drag.valido=!erro;
-  if (!erro) drag.ultimo=offset;
-  draw3D(pedido(),false,erro?drag.chave:null);
-  $('preview-status').textContent=erro
-    ? `${drag.chave}: posição inválida (${erro.regra}). Solte para voltar à última posição válida.`
-    : 'Posição válida. Arraste para ajustar.';
+  atualizarAvisos(true);
   event.preventDefault();
 }
 
 function terminarArraste(event) {
   if (!drag || drag.id !== event.pointerId) return;
-  if (!drag.valido) {
-    setDeslocamento(drag.chave,drag.ultimo);
-    draw3D(pedido(),false);
-  }
   drag=null;
   controls.enabled=!captura;
   renderer.domElement.style.cursor='auto';
-  $('preview-status').textContent='Arraste o nome e as plaquinhas para mudar a posição.';
+  atualizarAvisos(false);
   $('review').hidden=true;
   $('confirmed').checked=false;
   event.preventDefault();
@@ -634,11 +627,40 @@ $('preview-status').textContent = ready3d
   ? 'Arraste o nome e as plaquinhas para mudar a posição.'
   : 'Prévia ilustrativa disponível.';
 
+const nomesPecas = {nome:'Nome',relogio:'Relógio','nuvem-data':'Nuvem (data)',regua:'Régua','cartao-peso-x':'Peso','extra-1':'Plaquinha extra 1','extra-2':'Plaquinha extra 2'};
+function textoAviso({peca,regra}) {
+  let motivo = regra === 'area-nome' || regra === 'area-plaquinha' ? 'pouca área sobre a letra'
+    : regra === 'distancia-nome' ? 'perto demais do nome'
+    : regra.startsWith('distancia-plaquinha:') ? `perto demais de ${nomesPecas[regra.split(':')[1]]}`
+    : regra.startsWith('distancia-plaquinhas:') ? `perto demais de ${nomesPecas[regra.split(':')[1]]}` : regra;
+  return `${nomesPecas[peca]}: ${motivo}`;
+}
+function atualizarAvisos(redesenhar = true) {
+  if (!ready3d || !piece) return;
+  if (redesenhar) draw3D(pedido(), false);
+  const item = layout.letras[$('l').value];
+  const bases = {};
+  for (const [chave, placa, fit] of pecasPresentes(pedido(), item)) {
+    bases[chave] = placa.base.map(poly => transformarPoligono(poly, {...fit, pos:posicao(fit,chave)}));
+  }
+  avisosAtuais = avisosPosicao(item.contorno, bases, nomePoligonos);
+  const destacadas = new Set(avisosAtuais.map(aviso => aviso.peca));
+  for (const grupo of piece.children) {
+    if (!destacadas.has(grupo.userData.arraste)) continue;
+    grupo.traverse(obj => { if (obj.isMesh) obj.material = material('#e33b35'); });
+  }
+  $('preview-status').textContent = avisosAtuais.length
+    ? avisosAtuais.map(textoAviso).join('; ')
+    : 'Arraste o nome e as plaquinhas para mudar a posição.';
+}
+
 function redraw() {
   const p = pedido();
-  if (Object.keys(validarPedido(p, letras)).length) return;
+  // A descrição pode ser preenchida depois de ligar a caixa; a peça já aparece na prévia.
+  if (Object.keys(validarPedido(p, letras)).some(chave => chave !== 'x')) return;
   try {
-    ready3d ? draw3D(p) : drawFallback(p);
+    if (ready3d) { draw3D(p); atualizarAvisos(false); }
+    else drawFallback(p);
   } catch (error) {
     console.error('Atualização da prévia:', error);
     $('preview-status').textContent = 'Não foi possível atualizar a prévia.';
@@ -653,10 +675,34 @@ function changed() {
   timer = setTimeout(redraw, 250);
 }
 $('form').addEventListener('input', changed);
+function atualizarOpcoesExtras() {
+  const itens = layout.letras[$('l').value]?.itens ?? {};
+  for (const chave of ['extra-1', 'extra-2']) {
+    const checkbox = $(chave);
+    const disponivel = Boolean(layout.extras?.base && itens[chave]) &&
+      (chave === 'extra-1' || $('extra-1').checked);
+    checkbox.disabled = !disponivel;
+    if (!disponivel) checkbox.checked = false;
+    $(`${chave}-unavailable`).hidden = Boolean(layout.extras?.base && itens[chave]);
+    $(`${chave}-description`).hidden = !checkbox.checked;
+    $(`${chave}-text`).required = checkbox.checked;
+    if (!checkbox.checked) delete deslocamentos[chave];
+  }
+}
+for (const chave of PLAQUINHAS) {
+  $(`plaque-${chave}`).addEventListener('change', () => {
+    if (!$(`plaque-${chave}`).checked) delete deslocamentos[chave];
+    changed();
+  });
+}
+for (const chave of ['extra-1', 'extra-2']) {
+  $(chave).addEventListener('change', () => { atualizarOpcoesExtras(); changed(); });
+}
 // A geometria da letra e do texto muda; começar do layout evita carregar offsets inválidos.
 for (const campo of ['l','n']) {
   $(campo).addEventListener(campo==='l'?'change':'input',()=>{
     deslocamentos={};
+    if (campo === 'l') atualizarOpcoesExtras();
     changed();
   });
 }
@@ -665,6 +711,7 @@ $('reset-positions').addEventListener('click',()=>{
   changed();
   redraw();
 });
+atualizarOpcoesExtras();
 redraw();
 
 function snapshot() {
@@ -674,7 +721,7 @@ function snapshot() {
 function setSend(enabled, p) {
   const send = $('send');
   send.setAttribute('aria-disabled', String(!enabled));
-  if (enabled) send.href = urlWhatsApp(p, paleta);
+  if (enabled) send.href = urlWhatsApp(p, paleta, avisosAtuais.map(textoAviso));
   else send.removeAttribute('href');
 }
 $('form').addEventListener('submit', event => {
@@ -687,12 +734,18 @@ $('form').addEventListener('submit', event => {
     if (el) el.textContent = message;
   }
   if (Object.keys(errors).length) {
-    document.getElementById(Object.keys(errors)[0])?.focus();
+    if (errors.x) {
+      const indice = p.x?.findIndex(extra => !extra.t) ?? -1;
+      if (indice >= 0) $(`error-extra-${indice + 1}`).textContent = errors.x;
+    }
+    (errors.x ? document.getElementById(`extra-${(p.x?.findIndex(extra => !extra.t) ?? 0) + 1}-text`) :
+      document.getElementById(Object.keys(errors)[0]))?.focus();
     return;
   }
   redraw();
   $('snapshot').src = snapshot();
-  $('summary').textContent = mensagemPedido(p, paleta).split('\n\nCódigo:')[0];
+  const avisos = avisosAtuais.map(textoAviso);
+  $('summary').textContent = mensagemPedido(p, paleta, avisos).split('\n\n*Código do pedido*')[0].replace(/\*/g, '');
   $('review').hidden = false;
   $('confirmed').checked = false;
   setSend(false, p);

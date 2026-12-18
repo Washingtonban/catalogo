@@ -1,0 +1,1 @@
+{"versao":1,"extras":{"espessura_mm":3,"base":[{"exterior":[[-1,-1],[1,-1],[1,1],[-1,1]],"furos":[]}]},"letras":{"S":{"ok":true,"contorno":[{"exterior":[[0,0],[20,0],[20,20],[0,20]],"furos":[]}],"itens":{"extra-1":{"pos":[3,3],"giro":0,"escala":1},"extra-2":{"pos":[17,3],"giro":0,"escala":1}}},"I":{"ok":true,"itens":{"extra-1":{"pos":[3,3],"giro":0,"escala":1}}}}}

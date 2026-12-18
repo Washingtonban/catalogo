@@ -76,16 +76,28 @@ Coordenadas das plaquinhas são locais (centro em 0,0); o site aplica escala, gi
 
 JSON compacto `{"v":1,"p":"letra-nascimento","l":"S","n":"Maria","d":"2025-10-22","h":"11:55","g":3108,"a":48.5,"c":{"letra":"azul-gelo","plaquinhas":"branco","relevos":"azul-marinho","nome":"azul-marinho"}}` em base64url, sem preenchimento. O site e o `pedido.py` validam os mesmos limites.
 
-O campo opcional `o` contém deslocamentos em mm no sistema do layout, com x para a direita e y para cima. Exemplo: `"o":{"nome":[-0.5,2],"relogio":[1,0]}`. Chaves permitidas: `nome`, `relogio`, `nuvem-data`, `regua`, `cartao-peso-x`. Cada coordenada é múltiplo de 0,5 e fica entre -80 e 80. Pares `[0,0]` e o objeto vazio são omitidos. Pedido sem `o` usa as posições padrão e mantém o código LN1 antigo. A posição final soma o deslocamento a `itens[chave].pos` ou `itens.nome.centro`; giro e escala permanecem iguais.
+O campo opcional `o` contém deslocamentos em mm no sistema do layout, com x para a direita e y para cima. Exemplo: `"o":{"nome":[-0.5,2],"relogio":[1,0]}`. Chaves permitidas: `nome`, `relogio`, `nuvem-data`, `regua`, `cartao-peso-x`. Cada coordenada é múltiplo de 0,5 e fica entre -220 e 220. Pares `[0,0]` e o objeto vazio são omitidos. Pedido sem `o` usa as posições padrão e mantém o código LN1 antigo. A posição final soma o deslocamento a `itens[chave].pos` ou `itens.nome.centro`; giro e escala permanecem iguais.
 
-Posição válida: ao menos 35% da base de cada plaquinha (teste desde 17/12/2026; o layout padrão usa 50%) e 60% do nome sobre a letra; bases de plaquinhas separadas por 1,5 mm; base de plaquinha separada por 1,5 mm do rebaixo do nome (contorno + 0,2 mm). Rebaixos existem apenas onde há letra. A produção é a autoridade dessas regras e informa a peça e a regra na mensagem de erro. O site testa as mesmas regras na prévia; ao soltar uma posição inválida, volta à última posição válida. Mudar letra ou nome zera todos os deslocamentos.
+Posição válida: ao menos 35% da base de cada plaquinha (teste desde 17/12/2026; o layout padrão usa 50%) e 60% do nome sobre a letra; bases de plaquinhas separadas por 1,5 mm; base de plaquinha separada por 1,5 mm do rebaixo do nome (contorno + 0,2 mm). Rebaixos existem apenas onde há letra. A produção é a autoridade dessas regras e informa a peça e a regra na mensagem de erro. O site testa as mesmas regras na prévia; posições problemáticas ficam vermelhas e geram avisos, sem voltar à posição anterior. Mudar letra ou nome zera todos os deslocamentos.
 
 ### Fora da v1
 
-Preço, pagamento, outras fontes, escolha de quais plaquinhas entram, upload de ícone e outros produtos.
+Preço, pagamento, outras fontes, upload de ícone e outros produtos.
 
 ### Riscos
 
 - Letras que não cabem: ficam ocultas até um ajuste manual (`parametros` por letra, como no LAB-3).
 - Prévia × peça: o nome no navegador é aproximado (sem a união de traços nem o engrossamento exatos). Quem aprova a peça final é o 3MF de produção.
 - Nada foi impresso no formato em pé com plaquinhas do `letra-nascimento`: fazer um teste físico antes de divulgar.
+
+## Decisão de 17/12/2026 — movimento livre
+
+O deslocamento de todas as peças vai até ±220 mm por eixo, em passos de 0,5 mm. Apoio mínimo de 35% das plaquinhas, 60% do nome e distâncias de 1,5 mm viraram avisos. O site destaca as peças em vermelho, mantém a posição ao soltar e lista os avisos na revisão. A produção grava `avisos_posicao` em `relatorio.json`, gera as peças mesmo fora da letra e abre rebaixos apenas na interseção com a letra. Esta decisão substitui a regra de posição válida descrita acima.
+
+## Decisão de 17/12/2026 — plaquinhas opcionais e itens extras
+
+As quatro plaquinhas têm caixas de seleção marcadas por padrão. Desmarcar uma remove apenas sua peça e seu rebaixo, sem reorganizar as outras; o nome permanece obrigatório. O cliente pode incluir até dois extras, com descrição de 1 a 40 caracteres (letras com acento, números, espaço e `. , - ( ) /`). Cada extra é mostrado como a base em branco do cartão de peso, sem texto ou relevo, e pode ser arrastado. A mensagem do WhatsApp pede uma imagem de referência para cada extra. A Artlumi desenha o objeto real depois.
+
+O layout v1 ganha `extras: {"espessura_mm": ..., "base": [<polígonos>]}` na raiz e, em cada letra `ok`, posições opcionais `itens.extra-1` e `itens.extra-2` no mesmo formato das plaquinhas. Se uma posição faltar, o controle correspondente fica indisponível naquela letra. Os extras usam as mesmas regras de apoio e distância das plaquinhas, incluindo avisos de posição, e recebem rebaixo de 1 mm com folga de 0,1 mm. A produção gera `PLAQUINHA - EXTRA-1.3mf` e `PLAQUINHA - EXTRA-2.3mf` com a base em branco.
+
+No LN1, `s` é a lista opcional de plaquinhas removidas, sem repetição e na ordem `relogio`, `nuvem-data`, `regua`, `cartao-peso-x`. `x` é a lista opcional de um ou dois objetos `{"t":"descrição"}`; o índice define `extra-1` e `extra-2`. `o` também aceita essas duas chaves, em passos de 0,5 mm e até ±220 mm por eixo; não aceita peça removida nem extra ausente. Sem os campos novos, o código continua idêntico ao anterior. Os avisos consideram somente peças presentes e não bloqueiam o pedido.

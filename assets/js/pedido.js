@@ -5,7 +5,9 @@ export const PALETA_IDS = [
   'vermelho', 'amarelo', 'laranja', 'verde-oliva', 'bege',
   'marrom', 'rosa-sakura', 'rosa-barbie',
 ];
-const PECAS = new Set(['nome', 'relogio', 'nuvem-data', 'regua', 'cartao-peso-x']);
+export const PLAQUINHAS = ['relogio', 'nuvem-data', 'regua', 'cartao-peso-x'];
+const EXTRAS = ['extra-1', 'extra-2'];
+const PECAS = new Set(['nome', ...PLAQUINHAS, ...EXTRAS]);
 
 export function validarPedido(pedido, letras = null) {
   const erros = {};
@@ -43,13 +45,29 @@ export function validarPedido(pedido, letras = null) {
       erros[`c.${campo}`] = 'Escolha uma cor da paleta.';
     }
   }
+  if (Object.hasOwn(pedido ?? {}, 's') &&
+      (!Array.isArray(pedido.s) || !pedido.s.length ||
+       pedido.s.some((chave, i) => chave !== PLAQUINHAS.filter(p => pedido.s.includes(p))[i]) ||
+       new Set(pedido.s).size !== pedido.s.length)) {
+    erros.s = 'Plaquinhas removidas inválidas.';
+  }
+  if (Object.hasOwn(pedido ?? {}, 'x') &&
+      (!Array.isArray(pedido.x) || pedido.x.length < 1 || pedido.x.length > 2 ||
+       pedido.x.some(extra => !extra || typeof extra !== 'object' || Array.isArray(extra) ||
+         Object.keys(extra).length !== 1 || typeof extra.t !== 'string' ||
+         [...extra.t].length < 1 || [...extra.t].length > 40 ||
+         !/^[\p{L}\p{N} .,\-()/]+$/u.test(extra.t) || extra.t.trim() !== extra.t))) {
+    erros.x = 'Descreva cada plaquinha extra em até 40 caracteres.';
+  }
   if (pedido && Object.hasOwn(pedido, 'o')) {
     const o = pedido.o;
     if (!o || typeof o !== 'object' || Array.isArray(o) || !Object.keys(o).length ||
         Object.entries(o).some(([chave, valor]) => !PECAS.has(chave) ||
+          pedido.s?.includes(chave) ||
+          (EXTRAS.includes(chave) && !pedido.x?.[EXTRAS.indexOf(chave)]) ||
           !Array.isArray(valor) || valor.length !== 2 ||
           valor.some(n => typeof n !== 'number' || !Number.isFinite(n) ||
-            Math.abs(n) > 80 || !Number.isInteger(n * 2)) ||
+            Math.abs(n) > 220 || !Number.isInteger(n * 2)) ||
           valor.every(n => n === 0))) {
       erros.o = 'Deslocamento inválido.';
     }
@@ -80,25 +98,47 @@ export function decodificarPedido(codigo) {
   return pedido;
 }
 
-export function mensagemPedido(pedido, paleta = []) {
+const NOMES_PLAQUINHAS = {relogio:'Relógio','nuvem-data':'Data',regua:'Régua','cartao-peso-x':'Peso'};
+
+// Texto do WhatsApp: *negrito* do WhatsApp e seções curtas. O código fica por último,
+// depois de "\n\n*Código do pedido*", que o resumo da página usa para cortar a mensagem.
+export function mensagemPedido(pedido, paleta = [], avisos = []) {
   exigirValido(pedido);
   const cor = id => paleta.find(item => item.id === id)?.nome ?? id;
-  return `Olá, Artlumi! Quero pedir uma letra de nascimento.
-
-Letra: ${pedido.l}
-Nome: ${pedido.n}
-Data: ${formatarData(pedido.d)}
-Hora: ${pedido.h}
-Peso: ${formatarPeso(pedido.g)}
-Altura: ${formatarAltura(pedido.a)}
-Cor da letra: ${cor(pedido.c.letra)}
-Cor das plaquinhas: ${cor(pedido.c.plaquinhas)}
-Cor dos relevos: ${cor(pedido.c.relevos)}
-Cor do nome: ${cor(pedido.c.nome)}
-
-Código: ${codificarPedido(pedido)}`;
+  const plaquinhas = PLAQUINHAS.filter(chave => !pedido.s?.includes(chave)).map(chave => NOMES_PLAQUINHAS[chave]);
+  const linhas = [
+    'Olá, Artlumi! ✨ Quero pedir uma *letra de nascimento*.',
+    '',
+    `*Letra:* ${pedido.l}`,
+    `*Nome:* ${pedido.n}`,
+    '',
+    '👶 *Nascimento*',
+    `• Data: ${formatarData(pedido.d)}`,
+    `• Hora: ${pedido.h}`,
+    `• Peso: ${formatarPeso(pedido.g)}`,
+    `• Altura: ${formatarAltura(pedido.a)}`,
+    '',
+    '🎨 *Cores*',
+    `• Letra: ${cor(pedido.c.letra)}`,
+    `• Nome: ${cor(pedido.c.nome)}`,
+    `• Plaquinhas: ${cor(pedido.c.plaquinhas)}`,
+    `• Relevos: ${cor(pedido.c.relevos)}`,
+    '',
+    '🏷️ *Plaquinhas*',
+    `• ${plaquinhas.length ? plaquinhas.join(', ') : 'nenhuma'}`,
+  ];
+  if (pedido.x?.length) {
+    linhas.push('', '➕ *Plaquinhas extras*',
+      ...pedido.x.map((extra, i) => `• Plaquinha extra ${i + 1}: ${extra.t}`),
+      '📎 Vou enviar nesta conversa uma imagem de referência para cada plaquinha extra.');
+  }
+  if (avisos.length) {
+    linhas.push('', '⚠️ *Avisos de posição*', ...avisos.map(aviso => `• ${aviso}`));
+  }
+  linhas.push('', '*Código do pedido* (não apague):', codificarPedido(pedido));
+  return linhas.join('\n');
 }
 
-export function urlWhatsApp(pedido, paleta = []) {
-  return `https://wa.me/5541991395612?text=${encodeURIComponent(mensagemPedido(pedido, paleta))}`;
+export function urlWhatsApp(pedido, paleta = [], avisos = []) {
+  return `https://wa.me/5541991395612?text=${encodeURIComponent(mensagemPedido(pedido, paleta, avisos))}`;
 }

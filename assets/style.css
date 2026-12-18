@@ -10,3 +10,6 @@ body.captura { overflow: hidden; background: #faf8f3; }
 .captura .preview-panel { position: static; width: 100%; height: 100dvh; padding: 0;
   border-radius: 0; box-shadow: none; background: #faf8f3; }
 .captura .preview { width: 100%; height: 100%; border-radius: 0; background: #faf8f3; }
+
+#summary{white-space:pre-line}
+.options{border:1px solid #8b877e;border-radius:14px;margin:20px 0 0;padding:14px 16px}.options legend{font-weight:800;padding:0 6px}.option-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.options label{display:flex;align-items:center;gap:8px;margin:0}.options input[type=checkbox]{width:20px;height:20px;flex:none}.extra-option+.extra-option{margin-top:14px}.extra-option>div{margin:8px 0 0 28px}.extra-option>div label{display:block}.unavailable{display:block;margin-left:28px;color:#795b43}.options input:disabled+span{opacity:.6}
