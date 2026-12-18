@@ -21,7 +21,8 @@ const rotulos = {
 
 $('l').innerHTML = letras.map(letra => `<option value="${letra}">${letra}</option>`).join('');
 const inicial = new URLSearchParams(location.search).get('letra');
-if (letras.includes(inicial)) $('l').value = inicial;
+// Primeira tela: letra A com o nome Alice (index.html), salvo ?letra= na URL.
+$('l').value = letras.includes(inicial) ? inicial : (letras.includes('A') ? 'A' : letras[0]);
 const cor = id => paleta.find(item => item.id === id)?.hex ?? '#888';
 
 for (const [tipo, rotulo] of Object.entries(rotulos)) {
