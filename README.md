@@ -4,13 +4,13 @@
 
 Catálogo estático da Artlumi. A letra de nascimento pode ser personalizada e enviada pelo WhatsApp. A prévia é ilustrativa; a produção confere o arquivo final. Sem pagamento no site.
 
-O kit organizador de gaveta está em `/organizador/`: informe a medida interna, compare combinações ou monte seu kit caixa por caixa (inclusive A4) e envie o pedido pelo WhatsApp. O site mostra caixas e espaço livre; preço e prazo são confirmados na conversa.
+O kit organizador de gaveta está em `/organizador/`: escolha a cor e as travas, informe as medidas internas da gaveta (altura, largura e profundidade em cm, com uma casa decimal), compare combinações ou monte seu kit caixa por caixa (inclusive A4) e envie o pedido pelo WhatsApp. Largura e profundidade aceitam 12–120 cm; altura aceita 3–40 cm. Gavetas com pelo menos 7,2 cm recebem caixas de 7 cm; entre 4,7 e 7,1 cm recebem caixas de 4,5 cm; abaixo de 4,7 cm não há opção. O site mostra caixas e espaço livre; preço e prazo são confirmados na conversa.
 
 Para rodar localmente, na raiz: `python3 -m http.server 8000`. Abra `http://localhost:8000/`.
 
 ## Para agentes
 
-O organizador lê `assets/organizador/dados.json` para módulos, peças e preços. O pedido usa o código `OG1-`, gerado por `assets/js/organizador-pedido.js`. A página `/organizador/` usa `assets/js/organizador.js` para as sugestões e `assets/js/organizador-montar.js` para validar colocação, giro, remoção e espaço livre. Kits montados levam `m:1` no OG1; A4 exige esse campo. A interface usa `organizador-app.js`, toque na grade no celular e arrastar da paleta no computador. A página não exibe preços.
+O organizador lê `assets/organizador/dados.json` para módulos, peças e preços. O pedido usa o código `OG1-`, gerado por `assets/js/organizador-pedido.js`. Em novos códigos, `g` contém largura, profundidade e altura da gaveta em milímetros; códigos antigos com duas medidas continuam aceitos. `a` guarda a altura das caixas derivada da gaveta. A página `/organizador/` usa `assets/js/organizador.js` para as sugestões e `assets/js/organizador-montar.js` para validar colocação, giro, remoção e espaço livre. Kits montados levam `m:1` no OG1; A4 exige esse campo. A interface usa `organizador-app.js`, toque na grade no celular e arrastar da paleta no computador. A página não exibe preços.
 
 O contrato entre exportador e site está em `assets/letra/layout.json` e documentado em `docs/2026-12-16-catalogo-design.md`. O layout atual contém A–Z; as letras com `ok: false` não aparecem no seletor. Para atualizar a geometria, rode o exportador `artlumi-studio/produtos/letra-em-pe/source/exportar.py` no repositório `artlumi-studio` e substitua `assets/letra/layout.json` pelo arquivo exportado. Preserve a versão e o contrato; o site lê apenas o JSON. O contorno Cooper da letra já vem pronto no layout; a fonte Cooper não é distribuída pelo site.
 

@@ -2,13 +2,23 @@ const TIPOS = ['a4','a5','a6','a7','a8','a8-dupla','a8-quadrupla'];
 const NOMES = {a4:'A4',a5:'A5',a6:'A6',a7:'A7',a8:'A8','a8-dupla':'A8 dupla','a8-quadrupla':'A8 quádrupla'};
 const cm = mm => (mm/10).toLocaleString('pt-BR',{maximumFractionDigits:1});
 
+export function alturaCaixasOrganizador(alturaGavetaMm) {
+  if(!Number.isInteger(alturaGavetaMm) || alturaGavetaMm<30 || alturaGavetaMm>400) throw new Error('Informe a altura interna entre 3 e 40 cm, com até uma casa decimal.');
+  if(alturaGavetaMm<47) throw new Error('Sua gaveta precisa de pelo menos 4,7 cm de altura livre.');
+  return alturaGavetaMm>=72?70:45;
+}
+
 export function validarPedidoOrganizador(pedido, dados) {
   const erros={};
   if(pedido?.v!==1 || pedido?.p!=='organizador') erros.geral='Versão do pedido inválida.';
   if(![45,70].includes(pedido?.a)) erros.a='Altura inválida.';
   if(pedido?.e!==0 && pedido?.e!==1) erros.e='Linha inválida.';
   if(!dados?.cores?.includes(pedido?.c)) erros.c='Cor inválida.';
-  if(!Array.isArray(pedido?.g) || pedido.g.length!==2 || pedido.g.some(n=>!Number.isInteger(n)||n<120||n>1200)) erros.g='Medidas inválidas.';
+  if(!Array.isArray(pedido?.g) || ![2,3].includes(pedido.g.length) || pedido.g.slice(0,2).some(n=>!Number.isInteger(n)||n<120||n>1200) || (pedido.g.length===3 && (!Number.isInteger(pedido.g[2])||pedido.g[2]<30||pedido.g[2]>400))) erros.g='Medidas inválidas.';
+  if(!erros.g && pedido.g.length===3) {
+    try {if(alturaCaixasOrganizador(pedido.g[2])!==pedido.a) erros.a='Altura das caixas incompatível com a gaveta.';}
+    catch(error) {erros.g=error.message;}
+  }
   if(Object.hasOwn(pedido??{},'m') && pedido.m!==1) erros.m='Origem do kit inválida.';
   if(pedido?.k?.some?.(caixa=>Array.isArray(caixa) && caixa[0]==='a4') && pedido.m!==1) erros.m='A4 só é permitida no kit montado.';
   const linha=pedido?.e===1?'encaixe':pedido?.e===0?'lisa':null;
@@ -80,14 +90,16 @@ export function mensagemOrganizador(pedido,dados) {
   const linhas=[
     'Olá, Artlumi! Quero orçamento e prazo de um *kit organizador de gaveta*.',
     '',
-    `*Linha:* ${linha} · altura ${cm(pedido.a)} cm`,
+    `*Travas:* ${pedido.e?'Com travas':'Sem travas'}`,
     `*Cor:* ${pedido.c}`,
     `*Medida interna da gaveta:* ${cm(pedido.g[0])} × ${cm(pedido.g[1])} cm`,
+    ...(pedido.g.length===3?[`*Altura da gaveta:* ${cm(pedido.g[2])} cm`]:[]),
+    `*Caixas de ${cm(pedido.a)} cm de altura*`,
     '',
     '*Caixas*',
   ];
   for(const tipo of TIPOS) if(contagem[tipo]) linhas.push(`• ${contagem[tipo]}× ${NOMES[tipo]}`);
-  if(linha==='lisa'&&pedido.a===70) linhas.push('','Linha lisa 7 cm em preparação. A Artlumi confirma os detalhes na conversa.');
+  if(linha==='lisa'&&pedido.a===70) linhas.push('','Sem travas, caixas de 7 cm em preparação. A Artlumi confirma os detalhes na conversa.');
   linhas.push('','*Código do pedido* (não apague):',codificarPedidoOrganizador(pedido,dados));
   return linhas.join('\n');
 }

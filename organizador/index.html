@@ -3,23 +3,26 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f6f1e8"><title>Kit organizador de gaveta | Artlumi</title>
-  <link rel="stylesheet" href="/assets/style.css?v=12">
+  <link rel="stylesheet" href="/assets/style.css?v=13">
   <script type="importmap">{"imports":{"three":"/assets/vendor/three.module.js"}}</script>
-  <script type="module" src="/assets/js/organizador-app.js?v=3"></script>
+  <script type="module" src="/assets/js/organizador-app.js?v=4"></script>
 </head>
 <body class="organizador-page">
   <header class="header"><div class="wrap"><a class="brand" href="/">Artlumi<span>✳</span></a><nav class="site-nav"><a class="nav" href="/">Catálogo</a><a class="nav" href="/letra-nascimento/">Letra de nascimento</a></nav></div></header>
   <main class="wrap og-main">
     <div class="og-heading"><p class="eyebrow">Kit organizador de gaveta</p><h1>Quanto custa organizar sua gaveta?</h1><p>Escolha seu kit e envie pelo WhatsApp: respondemos com preço e prazo.</p></div>
     <section class="og-config" aria-labelledby="og-config-title"><h2 id="og-config-title">Sua gaveta</h2>
-      <div class="og-fields">
-        <div class="field"><label for="og-altura">Altura das caixas</label><select id="og-altura"><option value="45">4,5 cm</option><option value="70">7 cm</option></select></div>
-        <div class="field"><label for="og-linha">Modelo</label><select id="og-linha"><option value="encaixe">Com encaixe</option><option value="lisa">Sem encaixe</option></select></div>
-        <div class="field"><label for="og-cor">Cor das caixas</label><select id="og-cor"><option value="branco">Branco</option><option value="cinza">Cinza</option><option value="preto">Preto</option></select></div>
-        <div class="field"><label for="og-largura">Largura interna (cm)</label><input id="og-largura" type="number" min="12" max="120" step="0.1" inputmode="decimal" value="60"></div>
-        <div class="field"><label for="og-profundidade">Profundidade interna (cm)</label><input id="og-profundidade" type="number" min="12" max="120" step="0.1" inputmode="decimal" value="32"></div>
+      <div class="og-groups">
+        <div class="og-group"><h3>Estilo do organizador</h3><div class="og-fields">
+          <div class="field"><label for="og-cor">Cor</label><select id="og-cor"><option value="branco">Branco</option><option value="cinza">Cinza</option><option value="preto">Preto</option></select></div>
+          <div class="field"><label for="og-linha">Travas</label><select id="og-linha"><option value="encaixe">Com travas</option><option value="lisa">Sem travas</option></select></div>
+        </div></div>
+        <div class="og-group"><h3>Dimensões da gaveta</h3><p class="og-muted">Medidas internas, em cm.</p><div class="og-fields">
+          <div class="field"><label for="og-altura-gaveta">Altura</label><input id="og-altura-gaveta" type="number" min="3" max="40" step="0.1" inputmode="decimal" value="8"></div>
+          <div class="field"><label for="og-largura">Largura</label><input id="og-largura" type="number" min="12" max="120" step="0.1" inputmode="decimal" value="60"></div>
+          <div class="field"><label for="og-profundidade">Profundidade</label><input id="og-profundidade" type="number" min="12" max="120" step="0.1" inputmode="decimal" value="32"></div>
+        </div><p class="og-hint">Meça por dentro.</p><p class="og-hint" id="og-altura-aviso">Caixas de 7 cm de altura</p></div>
       </div>
-      <p class="og-hint" id="og-altura-aviso">Meça por dentro. A gaveta precisa de pelo menos 4,7 cm de altura livre.</p>
       <p class="error og-error" id="og-error" role="alert" hidden></p>
     </section>
     <section class="og-options" aria-labelledby="og-options-title"><div class="og-section-head"><div><p class="eyebrow">Feitas para a sua medida</p><h2 id="og-options-title">Escolha uma combinação</h2></div><p id="og-count" class="og-muted"></p></div>

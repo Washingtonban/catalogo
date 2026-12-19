@@ -1,5 +1,5 @@
 import {grade, sobra, gerarCombinacoes, primeiraPagina, proximaPagina} from './organizador.js?v=2';
-import {urlWhatsAppOrganizador} from './organizador-pedido.js?v=3';
+import {alturaCaixasOrganizador,urlWhatsAppOrganizador} from './organizador-pedido.js?v=4';
 import {colocar, girar, remover, espacoLivre} from './organizador-montar.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -15,16 +15,20 @@ let modo3d = false, destruir3d = null, debounce;
 let montando = false, caixasMontadas = [], tipoAtivo = null, giroAtivo = 0, indiceAtivo = null;
 
 function configuracao() {
-  altura = Number($('og-altura').value);
   linha = $('og-linha').value;
   cor = $('og-cor').value;
-  $('og-altura-aviso').textContent = `Meça por dentro. A gaveta precisa de pelo menos ${altura === 45 ? '4,7' : '7,2'} cm de altura livre.`;
+  const alturaGaveta = Number($('og-altura-gaveta').value.replace(',', '.'));
   const largura = Number($('og-largura').value.replace(',', '.'));
   const profundidade = Number($('og-profundidade').value.replace(',', '.'));
+  if (!Number.isFinite(alturaGaveta) || alturaGaveta<3 || alturaGaveta>40 || Math.abs(alturaGaveta*10-Math.round(alturaGaveta*10))>=1e-7) {
+    throw new Error('Informe a altura interna entre 3 e 40 cm, com até uma casa decimal.');
+  }
+  altura = alturaCaixasOrganizador(Math.round(alturaGaveta*10));
+  $('og-altura-aviso').textContent = `Caixas de ${cm(altura/10)} cm de altura`;
   if (![largura, profundidade].every(n => Number.isFinite(n) && n >= 12 && n <= 120 && Math.abs(n*10-Math.round(n*10)) < 1e-7)) {
     throw new Error('Informe largura e profundidade internas entre 12 e 120 cm, com até uma casa decimal.');
   }
-  medidas = {largura, profundidade};
+  medidas = {altura:alturaGaveta, largura, profundidade};
   g = grade(medidas, linha, dados);
 }
 
@@ -60,7 +64,7 @@ function listaCaixas(kit) {
 }
 
 function pedido(kit) {
-  return {v:1,p:'organizador',a:altura,e:linha==='encaixe'?1:0,c:cor,g:[Math.round(medidas.largura*10),Math.round(medidas.profundidade*10)],k:kit.caixas.map(c=>[c.tipo,c.coluna,c.linha,c.giro]),...(kit.manual ? {m:1} : {})};
+  return {v:1,p:'organizador',a:altura,e:linha==='encaixe'?1:0,c:cor,g:[Math.round(medidas.largura*10),Math.round(medidas.profundidade*10),Math.round(medidas.altura*10)],k:kit.caixas.map(c=>[c.tipo,c.coluna,c.linha,c.giro]),...(kit.manual ? {m:1} : {})};
 }
 
 function atualizarEnvio() {
@@ -83,14 +87,14 @@ function detalhe() {
   if (!escolhida) return;
   $('og-preview').innerHTML = svgKit(escolhida);
   const s = sobra(medidas,g,linha,dados);
-  $('og-summary').innerHTML = `<p><strong>${linha === 'encaixe'?'Com encaixe':'Sem encaixe'} · ${cm(altura/10)} cm · ${cor[0].toUpperCase()+cor.slice(1)}</strong></p><p>Gaveta interna: ${cm(medidas.largura)} × ${cm(medidas.profundidade)} cm<br>Sobra: ${cm(s.largura)} cm na largura · ${cm(s.profundidade)} cm na profundidade</p><p>${escolhida.caixas.length} caixas</p><ul class="og-parts">${listaCaixas(escolhida)}</ul>${linha==='lisa'&&altura===70?'<p class="og-hint">Linha lisa 7 cm em preparação. A Artlumi confirma os detalhes na conversa.</p>':''}`;
+  $('og-summary').innerHTML = `<p><strong>${linha === 'encaixe'?'Com travas':'Sem travas'} · caixas de ${cm(altura/10)} cm de altura · ${cor[0].toUpperCase()+cor.slice(1)}</strong></p><p>Gaveta interna: ${cm(medidas.largura)} × ${cm(medidas.profundidade)} × ${cm(medidas.altura)} cm (largura × profundidade × altura)<br>Sobra: ${cm(s.largura)} cm na largura · ${cm(s.profundidade)} cm na profundidade</p><p>${escolhida.caixas.length} caixas</p><ul class="og-parts">${listaCaixas(escolhida)}</ul>${linha==='lisa'&&altura===70?'<p class="og-hint">Sem travas, caixas de 7 cm em preparação. A Artlumi confirma os detalhes na conversa.</p>':''}`;
   $('og-confirmed').checked = false;
   atualizarEnvio();
 }
 
 function renderCartoes() {
   const s = sobra(medidas,g,linha,dados);
-  $('og-cards').innerHTML = exibidas.map((kit,i) => `<button class="og-card" type="button" data-id="${kit.id}" aria-pressed="${kit.id===escolhida?.id}"><span class="og-card-number">Opção ${i+1}</span><span class="og-mini">${svgKit(kit,true)}</span><span class="og-card-parts">${contagens(kit).map(([tipo,n])=>`${n}× ${nomes[tipo]}`).join(' · ')}</span><span class="og-card-parts">${kit.caixas.length} caixas</span><span class="og-card-spare">Sobra: ${cm(s.largura)} cm na largura · ${cm(s.profundidade)} cm na profundidade</span></button>`).join('');
+  $('og-cards').innerHTML = exibidas.map((kit,i) => `<button class="og-card" type="button" data-id="${kit.id}" aria-pressed="${kit.id===escolhida?.id}"><span class="og-card-number">Opção ${i+1}</span><span class="og-card-parts">${linha==='encaixe'?'Com travas':'Sem travas'} · caixas de ${cm(altura/10)} cm</span><span class="og-mini">${svgKit(kit,true)}</span><span class="og-card-parts">${contagens(kit).map(([tipo,n])=>`${n}× ${nomes[tipo]}`).join(' · ')}</span><span class="og-card-parts">${kit.caixas.length} caixas</span><span class="og-card-spare">Sobra: ${cm(s.largura)} cm na largura · ${cm(s.profundidade)} cm na profundidade</span></button>`).join('');
   $('og-cards').querySelectorAll('.og-card').forEach(card => card.addEventListener('click', () => {
     escolhida = lista.find(kit => kit.id === card.dataset.id);
     renderCartoes(); detalhe();
@@ -107,6 +111,7 @@ function recalcular() {
   $('og-cards').innerHTML=''; $('og-count').textContent=''; $('og-more').hidden=true;
   $('og-detail').hidden=true; $('og-review').hidden=true;
   $('og-error').hidden=true;
+  $('og-altura-aviso').textContent='';
   try {
     configuracao();
     $('og-custom-link').hidden=false;
@@ -270,8 +275,8 @@ $('og-build-use').addEventListener('click',()=>{
   fecharMontagem();renderCartoes();detalhe();$('og-detail').scrollIntoView({behavior:'smooth',block:'start'});
 });
 
-for (const id of ['og-altura','og-linha','og-cor']) $(id).addEventListener('change',recalcular);
-for (const id of ['og-largura','og-profundidade']) $(id).addEventListener('input',()=>{clearTimeout(debounce);debounce=setTimeout(recalcular,300);});
+for (const id of ['og-linha','og-cor']) $(id).addEventListener('change',recalcular);
+for (const id of ['og-altura-gaveta','og-largura','og-profundidade']) $(id).addEventListener('input',()=>{clearTimeout(debounce);debounce=setTimeout(recalcular,300);});
 $('og-more').addEventListener('click',()=>{exibidas.push(...proximaPagina(lista,exibidas.map(k=>k.id)));renderCartoes();});
 $('og-confirmed').addEventListener('change',atualizarEnvio);
 $('og-send').addEventListener('click',event=>{if ($('og-send').getAttribute('aria-disabled')==='true') event.preventDefault();});
