@@ -1,13 +1,14 @@
-import { validarPedido, mensagemPedido, urlWhatsApp, PLAQUINHAS } from './pedido.js?v=11';
+import { validarPedido, mensagemPedido, urlWhatsApp, PLAQUINHAS, PALETA_IDS } from './pedido.js?v=11';
 import { areaAssinada, classificarContornos, transformarPoligono, poligonoParaShape, deslocamentoNomeApoio } from './geometria.js?v=6';
 import { valorTexto, giroLegivel } from './textos.js?v=6';
 import { ajustarDeslocamento, avisosPosicao } from './arraste.js?v=3';
 
 const $ = id => document.getElementById(id);
-const [layout, paleta] = await Promise.all([
+const [layout, paletaCompleta] = await Promise.all([
   fetch('/assets/letra/layout.json?v=4').then(response => response.json()),
   fetch('/assets/paleta.json').then(response => response.json()),
 ]);
+const paleta = paletaCompleta.filter(item => PALETA_IDS.includes(item.id));
 const letras = Object.entries(layout.letras).filter(([, item]) => item.ok).map(([letra]) => letra);
 const escolhidas = {
   letra: 'branco-osso', plaquinhas: 'azul-gelo', relevos: 'azul-marinho', nome: 'azul-marinho',

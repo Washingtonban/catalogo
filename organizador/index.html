@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f1e8"><title>Kit organizador de gaveta | Artlumi</title>
+  <link rel="stylesheet" href="/assets/style.css?v=12">
+  <script type="importmap">{"imports":{"three":"/assets/vendor/three.module.js"}}</script>
+  <script type="module" src="/assets/js/organizador-app.js?v=3"></script>
+</head>
+<body class="organizador-page">
+  <header class="header"><div class="wrap"><a class="brand" href="/">Artlumi<span>✳</span></a><nav class="site-nav"><a class="nav" href="/">Catálogo</a><a class="nav" href="/letra-nascimento/">Letra de nascimento</a></nav></div></header>
+  <main class="wrap og-main">
+    <div class="og-heading"><p class="eyebrow">Kit organizador de gaveta</p><h1>Quanto custa organizar sua gaveta?</h1><p>Escolha seu kit e envie pelo WhatsApp: respondemos com preço e prazo.</p></div>
+    <section class="og-config" aria-labelledby="og-config-title"><h2 id="og-config-title">Sua gaveta</h2>
+      <div class="og-fields">
+        <div class="field"><label for="og-altura">Altura das caixas</label><select id="og-altura"><option value="45">4,5 cm</option><option value="70">7 cm</option></select></div>
+        <div class="field"><label for="og-linha">Modelo</label><select id="og-linha"><option value="encaixe">Com encaixe</option><option value="lisa">Sem encaixe</option></select></div>
+        <div class="field"><label for="og-cor">Cor das caixas</label><select id="og-cor"><option value="branco">Branco</option><option value="cinza">Cinza</option><option value="preto">Preto</option></select></div>
+        <div class="field"><label for="og-largura">Largura interna (cm)</label><input id="og-largura" type="number" min="12" max="120" step="0.1" inputmode="decimal" value="60"></div>
+        <div class="field"><label for="og-profundidade">Profundidade interna (cm)</label><input id="og-profundidade" type="number" min="12" max="120" step="0.1" inputmode="decimal" value="32"></div>
+      </div>
+      <p class="og-hint" id="og-altura-aviso">Meça por dentro. A gaveta precisa de pelo menos 4,7 cm de altura livre.</p>
+      <p class="error og-error" id="og-error" role="alert" hidden></p>
+    </section>
+    <section class="og-options" aria-labelledby="og-options-title"><div class="og-section-head"><div><p class="eyebrow">Feitas para a sua medida</p><h2 id="og-options-title">Escolha uma combinação</h2></div><p id="og-count" class="og-muted"></p></div>
+      <div id="og-cards" class="og-cards"></div>
+      <button id="og-more" class="og-more" type="button" hidden>Ver mais opções</button>
+      <a class="og-custom-link" id="og-custom-link" href="#monte-kit">Monte o seu kit <span aria-hidden="true">↗</span></a>
+    </section>
+    <section class="og-detail" id="og-detail" aria-labelledby="og-detail-title" hidden><div class="og-section-head"><div><p class="eyebrow">Sua escolha</p><h2 id="og-detail-title">Vista da gaveta</h2></div><button id="og-3d-toggle" class="og-more" type="button" hidden>Ver em 3D</button></div><div id="og-preview" class="og-preview" role="img" aria-label="Vista superior da combinação escolhida"></div><p class="og-muted">Prévia ilustrativa. A Artlumi confirma o pedido e o prazo na conversa.</p></section>
+    <section class="og-review" id="og-review" aria-labelledby="og-review-title" hidden><h2 id="og-review-title">Confira antes de enviar</h2><div id="og-summary"></div><label class="og-check"><input id="og-confirmed" type="checkbox"><span>Conferi a medida da gaveta e as caixas</span></label><a id="og-send" class="button" role="button" aria-disabled="true">Enviar pedido pelo WhatsApp</a></section>
+    <section id="monte-kit" class="og-builder" aria-labelledby="og-build-title" hidden>
+      <div class="og-section-head"><div><p class="eyebrow">Do seu jeito</p><h2 id="og-build-title">Monte o seu kit</h2></div><button id="og-build-close" class="og-more" type="button">Fechar</button></div>
+      <p class="og-muted">Escolha uma caixa e toque na célula do canto superior esquerdo. No computador, você também pode arrastar a caixa.</p>
+      <div class="og-build-actions"><button id="og-build-empty" class="og-more" type="button">Começar vazio</button><button id="og-build-rotate-palette" class="og-more" type="button">Girar próxima caixa</button></div>
+      <div id="og-palette" class="og-palette" aria-label="Tipos de caixa"></div>
+      <div id="og-build-grid" class="og-build-grid" aria-label="Montagem da gaveta"></div>
+      <div id="og-build-tools" class="og-build-tools" hidden><strong id="og-build-selected"></strong><button id="og-build-rotate" class="og-more" type="button">Girar</button><button id="og-build-remove" class="og-more" type="button">Remover</button></div>
+      <p id="og-build-error" class="error" role="alert" hidden></p>
+      <p id="og-build-count" class="og-build-count"></p><p id="og-build-parts" class="og-muted"></p>
+      <button id="og-build-use" class="button" type="button">Usar este kit</button>
+    </section>
+  </main>
+  <footer class="footer"><div class="wrap">Artlumi · Feito com cuidado no nosso studio.</div></footer>
+</body>
+</html>
